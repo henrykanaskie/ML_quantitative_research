@@ -16,7 +16,6 @@ def get_tickers(sector):
   directory = os.path.dirname(filepath)
   # stock must have at least 1 year of data to have a meaningful correlation
   
-  # --- FIX 1: Check if the file exists ---
   if os.path.exists(filepath):
       print(f'File already exists, reading from {filepath}\n')
       
@@ -37,7 +36,6 @@ def get_tickers(sector):
   else:
       print(f'File does not exist, downloading data from wikipedia\n')
       
-      # --- FIX 3: Automatically create the directory ---
       if not os.path.exists(directory):
           os.makedirs(directory)
           print(f"Created directory: {directory}")
@@ -90,10 +88,7 @@ def download_data(tickers, sector):
     # --- FIX 1: Check if the file exists ---
     if os.path.exists(filepath):
         print(f'File already exists, reading from {filepath}\n')
-        
-        # --- FIX 2: Load CSV correctly! ---
-        # You MUST tell pandas to use the first column as the index
-        # and to parse the dates.
+
         try:
             data = pd.read_csv(filepath, index_col=0, parse_dates=True)
             cleaned_data = data.dropna(axis='columns', thresh=min_data_points)
@@ -108,7 +103,6 @@ def download_data(tickers, sector):
     else:
         print(f'File does not exist, downloading data from yfinance...\n')
         
-        # --- FIX 3: Automatically create the directory ---
         if not os.path.exists(directory):
             os.makedirs(directory)
             print(f"Created directory: {directory}")
@@ -128,7 +122,6 @@ def download_data(tickers, sector):
             close.to_csv(filepath)
             print(f"Data downloaded and saved to {filepath}\n")
             
-            # --- FIX 4: Return the data you just downloaded ---
             return close
             
         except Exception as e:
