@@ -1,0 +1,10 @@
+
+# real holdings — never commit
+config/portfolio.yaml
+out/
+creds.py
+*.md
+
+__pycache__/
+*.py[cod]
+*$py.class

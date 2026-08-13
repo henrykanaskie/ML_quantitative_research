@@ -1,0 +1,51 @@
+# Build backend + tool configuration.
+#
+# Package metadata (name, version, dependencies, entry point) stays in
+# setup.py, which reads the requirements files so versions are declared once.
+# Duplicating that here under [project] would give setuptools two sources of
+# truth and it would reject the build, so this file deliberately carries only
+# the build-system block and the tool config.
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["quant_venv", "data", "out", "correlation/data", "correlation/results"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "F",   # pyflakes
+    "I",   # import sorting
+    "UP",  # pyupgrade
+    "B",   # bugbear
+    "NPY", # numpy-specific rules
+]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+exclude = "quant_venv"
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = true
+no_implicit_optional = true
+# The scientific stack ships partial or absent stubs; missing imports there are
+# not a signal worth acting on.
+[[tool.mypy.overrides]]
+module = [
+    "alpaca.*",
+    "matplotlib.*",
+    "polars.*",
+    "scipy.*",
+    "seaborn.*",
+    "yfinance.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

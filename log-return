@@ -1,0 +1,8 @@
+lookback   : 2016-01-04 → 2026-01-23
+panel      : (2528, 25)  (T_hist, n_assets), log returns, no NaNs
+padded     : 15.4% of cells (delistings + late listings)
+delisted   : 7 -> {'DF': datetime.date(2019, 11, 11), 'MIL': datetime.date(2016, 2, 12), 'MXIM': datetime.date(2021, 8, 25), 'SMI': datetime.date(2025, 6, 18)}
+wild moves : 1 across 1 tickers
+  DF: last traded 2019-11-11, death row 971
+  MIL: last traded 2016-02-12, death row 28
+  MXIM: last traded 2021-08-25, death row 1421

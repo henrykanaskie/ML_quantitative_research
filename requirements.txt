@@ -1,0 +1,24 @@
+# Monte Carlo Portfolio Risk Engine — runtime dependencies
+# Versions are the ones this project is developed against (see quant_venv).
+# Dev/test tooling lives in requirements-dev.txt.
+
+# Core numerics / data
+numpy>=2.4.1
+pandas>=3.0.0
+scipy>=1.17.0
+polars>=1.37.1
+pyarrow>=23.0.0
+
+# Output layer (fan chart, drawdown distribution)
+matplotlib>=3.10.8
+seaborn>=0.13.2
+
+# Config (config/portfolio.example.yaml)
+PyYAML>=6.0.3
+
+# Market data sources
+alpaca-py>=0.43.2
+yfinance>=1.0
+requests>=2.32.5
+
+dotenv
