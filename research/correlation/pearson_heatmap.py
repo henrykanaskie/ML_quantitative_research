@@ -1,17 +1,18 @@
-import os
 import io
-import requests
-import pandas as pd
-import numpy as np
-import yfinance as yf
-import seaborn as sns
-import matplotlib.pyplot as plt
 from pathlib import Path
-from time import sleep
+
+import matplotlib.pyplot as plt
+import pandas as pd
+import requests
+import seaborn as sns
+import yfinance as yf
 
 # --- Settings ---
-DATA_DIR = Path("../data")
-RESULTS_DIR = Path("../results")
+# Anchored to the repo root so the script works from any working directory.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_ROOT / "data" / "correlation"
+RESULTS_DIR = DATA_DIR / "pairs"
+TICKERS_CSV = PROJECT_ROOT / "data" / "raw" / "tickers.csv"
 THRESHOLD = 0.85
 MAX_LAG = 0
 SECTORS = [
@@ -24,7 +25,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 def get_tickers(sector):
-    filepath = DATA_DIR / "tickers.csv"
+    filepath = TICKERS_CSV
     if filepath.exists():
         df = pd.read_csv(filepath)
     else:
@@ -38,8 +39,7 @@ def get_tickers(sector):
     return [t.replace('.', '-') for t in sector_tickers]
 
 def download_data(tickers, sector):
-    safe_name = sector.replace(' ', '_')
-    filepath = DATA_DIR / f"total_data.csv"
+    filepath = DATA_DIR / "total_data.csv"
     
     if filepath.exists():
         return pd.read_csv(filepath, index_col=0, parse_dates=True)

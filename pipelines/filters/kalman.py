@@ -1,6 +1,7 @@
 import numpy as np
 
-class Kalman_Filter():
+
+class Kalman_Filter:
   def __init__(self, x, P, F, H, Q, R):
     self.x = x #stores current price and trend [price, trend]
     self.P = P #uncertainty covariance

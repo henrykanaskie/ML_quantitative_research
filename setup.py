@@ -40,7 +40,15 @@ setup(
     url="https://github.com/henrykanaskie/ML_quantitative_research",
     # Listed explicitly: `find_packages()` would also sweep up quant_venv/ and
     # config/, and config/ holds credentials that must never be packaged.
-    packages=["src", "src.engines", "filters", "filtered_data"],
+    packages=[
+        "src",
+        "src.engines",
+        "pipelines",
+        "pipelines.ingest",
+        "pipelines.filters",
+        "research",
+        "research.correlation",
+    ],
     python_requires=">=3.11",
     install_requires=read_requirements("requirements.txt"),
     extras_require={"dev": read_requirements("requirements-dev.txt")},

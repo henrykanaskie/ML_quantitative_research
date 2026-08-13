@@ -144,7 +144,6 @@ if __name__ == "__main__":
     from src.data import Lookback, load_panel
     from src.engines.historical import HistoricalBootstrapEngine
     from src.metrics import (
-        Distribution,
         conditional_value_at_risk,
         max_drawdowns,
         terminal_returns,

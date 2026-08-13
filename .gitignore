@@ -1,10 +1,34 @@
-
-# real holdings — never commit
+# --- Secrets and real holdings ----------------------------------------------
+# config/creds.py is tracked: it is a loader that reads these, never a store.
+.env
 config/portfolio.yaml
-out/
-creds.py
-*.md
+.claude
+CLAUDE.md
+config/
 
+# --- Generated datasets ------------------------------------------------------
+# Large, regenerable market data stays on disk but out of version control.
+# The small reproducible inputs under data/raw/ (tickers.csv, the S&P
+# components table) ARE tracked — they are what makes the rest reproducible.
+*.parquet
+data/correlation/
+
+# Run artifacts: fan charts, reports.
+out/
+docs/
+
+# --- Python ------------------------------------------------------------------
 __pycache__/
 *.py[cod]
 *$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Environments ------------------------------------------------------------
+quant_venv/
+.venv/
+
+# --- OS ----------------------------------------------------------------------
+.DS_Store

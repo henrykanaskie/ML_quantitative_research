@@ -1,6 +1,13 @@
-import polars as pl
-from filters import kalman
+from pathlib import Path
+
 import numpy as np
+import polars as pl
+
+from pipelines.filters import kalman
+
+# Anchored to the repo root so the script works from any working directory.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PANEL_PATH = PROJECT_ROOT / "data" / "raw" / "sp500_historical_data.parquet"
 
 F = np.array([[1,1], [0,1]])
 H = np.array([[1,0]])
@@ -8,7 +15,7 @@ Q = np.array([[0.001, 0], [0, 0.001]])
 P = np.array([[1,0], [0,1]])
 R = np.array([1.0])
 
-data = pl.scan_parquet("data_collection/data/sp500_historical_data.parquet")
+data = pl.scan_parquet(PANEL_PATH)
 
 sorted_data = data.sort("date")
 

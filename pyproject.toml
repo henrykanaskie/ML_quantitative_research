@@ -13,7 +13,7 @@ build-backend = "setuptools.build_meta"
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-extend-exclude = ["quant_venv", "data", "out", "correlation/data", "correlation/results"]
+extend-exclude = ["quant_venv", "data", "out"]
 
 [tool.ruff.lint]
 select = [

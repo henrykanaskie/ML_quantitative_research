@@ -185,7 +185,7 @@ if __name__ == "__main__":
     w = pf.vector(panel.tickers)
     right = np.log1p(portfolio_simple_returns(panel.log_returns, w))
     wrong = panel.log_returns @ w
-    print(f"\nTRAP 1 — cumulative portfolio return over the lookback:")
+    print("\nTRAP 1 — cumulative portfolio return over the lookback:")
     print(f"  correct (weight in simple space) : {np.expm1(right.sum()):+.1%}")
     print(f"  wrong   (weight in log space)    : {np.expm1(wrong.sum()):+.1%}")
     print(f"  worst single-day gap             : {np.abs(right - wrong).max():.4%}")

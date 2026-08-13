@@ -1,0 +1,7 @@
+# Dev/test tooling. Runtime deps live in requirements.txt.
+#   pip install -r requirements.txt -r requirements-dev.txt
+# or, equivalently, `pip install -e ".[dev]"`.
+
+pytest>=9.1.1
+ruff>=0.14.0
+mypy>=1.18.0

@@ -1,19 +1,21 @@
-from datetime import datetime as datetime
-import os
-import shutil
+from pathlib import Path
+
 import polars as pl
-import matplotlib
 from alpaca.data.historical import StockHistoricalDataClient
 from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame
-import pyarrow
 
-from config.creds import KEY,SECRET
+from config.creds import KEY, SECRET
+
+# Anchored to the repo root so the script works from any working directory.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+COMPONENTS_CSV = PROJECT_ROOT / "data" / "raw" / "sp500_components_20260117.csv"
+OUTPUT_PARQUET = PROJECT_ROOT / "data" / "raw" / "sp500_historical_unbiased.parquet"
 
 client = StockHistoricalDataClient(KEY, SECRET)
 
 df_long = (
-  pl.scan_csv("S&P 500 Historical Components & Changes(01-17-2026).csv")
+  pl.scan_csv(COMPONENTS_CSV)
   .with_columns([
     pl.col("date").str.to_date(),
     pl.col("tickers").str.split(",")
@@ -68,7 +70,8 @@ final_df = final_df.with_columns([
 ]).select(["date", "ticker", "open", "high", "low", "close", "volume"])
 
 # Save once to Parquet
-final_df.write_parquet("data/sp500_historical_unbiased.parquet")
+OUTPUT_PARQUET.parent.mkdir(parents=True, exist_ok=True)
+final_df.write_parquet(OUTPUT_PARQUET)
 print(f"Success! Saved {final_df.select(pl.col('ticker').n_unique()).item()} unique tickers.")
 
 # print(f"Current Members: {len(current_sp500_tickers)}")

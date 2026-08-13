@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 from src.contract import HistoricalPanel
-from src.sim import Portfolio, SimulationPaths, portfolio_simple_returns, simulate
 from src.engines.historical import HistoricalBootstrapEngine
+from src.sim import Portfolio, SimulationPaths, portfolio_simple_returns, simulate
 
 
 def make_panel(log_returns, alive=None):

@@ -21,7 +21,7 @@ import polars as pl
 from src.contract import HistoricalPanel
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_PANEL_PATH = PROJECT_ROOT / "data_collection" / "data" / "sp500_historical_data.parquet"
+DEFAULT_PANEL_PATH = PROJECT_ROOT / "data" / "raw" / "sp500_historical_data.parquet"
 
 # A one-day move beyond this is almost certainly an unadjusted corporate action
 # rather than a real return. Reported, never clipped — clipping outliers is how
