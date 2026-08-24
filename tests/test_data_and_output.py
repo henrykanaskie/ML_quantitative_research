@@ -1,4 +1,4 @@
-"""Lookahead, survivorship, and the mandatory disclosures — modeling rules 1, 2, 5."""
+"""Lookahead, survivorship, and the mandatory disclosures: modeling rules 1, 2, 5."""
 
 from __future__ import annotations
 

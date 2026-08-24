@@ -68,7 +68,7 @@ def test_engine_respects_the_passed_rng(engine):
 
 
 def test_engine_is_independent_of_global_numpy_state(engine):
-    """Never call global np.random — a seed must fully determine the output."""
+    """Never call global np.random: a seed must fully determine the output."""
     np.random.seed(1)
     a = engine.sample(20, 10, np.random.default_rng(7))
     np.random.seed(999)
@@ -112,7 +112,7 @@ def test_assets_are_not_sampled_independently(engine, panel):
     """The worst possible bug in a bootstrap engine, asserted against directly.
 
     Independent per-asset sampling would drive cross-asset correlation to ~0
-    while leaving every marginal distribution untouched — invisible unless you
+    while leaving every marginal distribution untouched, invisible unless you
     look for it, and it would erase exactly the crash-correlation behaviour the
     tool exists to capture.
     """
@@ -121,7 +121,7 @@ def test_assets_are_not_sampled_independently(engine, panel):
     out = engine.sample(3000, 100, np.random.default_rng(0))
     flat = out.reshape(-1, panel.n_assets)
     off_diagonal = np.corrcoef(flat, rowvar=False)[np.triu_indices(panel.n_assets, k=1)]
-    assert off_diagonal.mean() > 0.2, "correlation collapsed — assets sampled independently?"
+    assert off_diagonal.mean() > 0.2, "correlation collapsed: assets sampled independently?"
 
 
 def test_fat_tails_survive_resampling(engine, panel):
@@ -218,7 +218,7 @@ def test_block_bootstrap_preserves_volatility_clustering(panel, dist):
 
 @needs_panel
 def test_blocks_wrap_and_sample_all_history_uniformly(panel):
-    """No bias toward any part of history — the end must be as reachable as the start."""
+    """No bias toward any part of history: the end must be as reachable as the start."""
     engine = BlockBootstrapEngine(panel, mean_block_days=20, length_distribution="fixed")
     rows = engine.sample_rows(4000, 252, np.random.default_rng(0)).ravel()
     counts = np.bincount(rows, minlength=panel.t_hist)
@@ -243,7 +243,7 @@ def test_gaussian_baseline_understates_the_tail(panel):
 
     Compared on single-day returns, where the assumption fails unambiguously.
     Over long horizons the central limit theorem pulls compounded outcomes back
-    toward normal and the gap narrows — real, documented, and exactly why the
+    toward normal and the gap narrows: real, documented, and exactly why the
     comparison is made at the daily level here.
     """
     from src.metrics import conditional_value_at_risk

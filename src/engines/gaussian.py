@@ -1,5 +1,5 @@
 """
-Build step 5b — the parametric Gaussian engine.
+Build step 5b: the parametric Gaussian engine.
 
 =============================================================================
   THIS ENGINE IS DELIBERATELY THE WORST ONE IN THE PROJECT.
@@ -8,7 +8,7 @@ Build step 5b — the parametric Gaussian engine.
 =============================================================================
 
 It deliberately violates three of the five modeling rules in CLAUDE.md, and
-that is its entire purpose — you cannot show someone the cost of an assumption
+that is its entire purpose: you cannot show someone the cost of an assumption
 without building the thing that makes it:
 
   Rule 1  "No Gaussian-only modeling as the product."
@@ -21,7 +21,7 @@ without building the thing that makes it:
           it holds in every regime. Measured on AAPL/MSFT/JPM/XOM, mean
           pairwise correlation runs 0.137 across the calmest half of days,
           0.698 on the top 5% most volatile, and 0.800 through the COVID
-          crash — against the single 0.430 this engine assumes throughout.
+          crash, against the single 0.430 this engine assumes throughout.
           It therefore prices in diversification that a crisis does not
           deliver, which is the error that matters most when it matters most.
 
@@ -31,8 +31,8 @@ without building the thing that makes it:
           crash correlations go to 1" is true of March 2020 and false of 2022.
 
   Rule 5  (partially) It synthesises returns that correspond to no real date,
-          so it cannot represent a delisting at all. `sim.py` detects this —
-          it does not implement `RowResamplingEngine` — and the report
+          so it cannot represent a delisting at all. `sim.py` detects this
+          (it does not implement `RowResamplingEngine`) and the report
           discloses that dead holdings were treated as flat 0% positions.
 
 WHY THE NORMAL DISTRIBUTION FAILS HERE
@@ -40,7 +40,7 @@ WHY THE NORMAL DISTRIBUTION FAILS HERE
 Fit a normal to daily equity returns and you get roughly 1% daily volatility.
 Under that normal a -7% day is a 7-sigma event: probability ~1e-12, or once
 every few billion years. Markets deliver several per decade. The distribution
-is not wrong at the centre — it is wrong precisely in the tail, which is the
+is not wrong at the centre; it is wrong precisely in the tail, which is the
 only region a risk tool exists to describe.
 
 Run `python -m src.engines.gaussian` to see the gap measured on real data.
@@ -50,7 +50,7 @@ A NOTE ON FITTING WITH RAGGED DATA
 The panel 0.0-pads days when an asset was not trading. Fitting a covariance on
 those zeros would invent a spurious "this asset was perfectly calm" signal and
 shrink the estimated variance. So this engine fits on **complete-case rows**
-only — days where every asset in the panel traded.
+only: days where every asset in the panel traded.
 
 That is the honest choice available, and it is also a fourth strike against the
 parametric approach: it has to throw away real data to get a matrix at all,
@@ -70,7 +70,7 @@ MIN_COMPLETE_ROWS = 60
 
 
 class GaussianBaselineEngine:
-    """LABELED BASELINE — UNDERSTATES TAIL RISK. For contrast only, never default.
+    """LABELED BASELINE: UNDERSTATES TAIL RISK. For contrast only, never default.
 
     Fits a multivariate normal (mean vector + covariance matrix) to the
     historical log returns and draws from it. That is the whole model: the
@@ -81,7 +81,7 @@ class GaussianBaselineEngine:
     cannot handle delistings and why `sim.py` flags it.
     """
 
-    name = "gaussian-baseline (UNDERSTATES TAILS — comparison only)"
+    name = "gaussian-baseline (UNDERSTATES TAILS, comparison only)"
 
     def __init__(self, panel: HistoricalPanel) -> None:
         complete = panel.alive.all(axis=1)
@@ -89,7 +89,7 @@ class GaussianBaselineEngine:
 
         if n_complete < MIN_COMPLETE_ROWS:
             raise ValueError(
-                f"only {n_complete} complete-case rows (need >= {MIN_COMPLETE_ROWS}) — too much "
+                f"only {n_complete} complete-case rows (need >= {MIN_COMPLETE_ROWS}), too much "
                 "of the panel is padded to fit a covariance matrix. The bootstrap engines have "
                 "no such limitation."
             )
@@ -129,7 +129,7 @@ class GaussianBaselineEngine:
         """The static correlation matrix this engine assumes holds in every regime.
 
         Compare against the correlation measured during the worst days in the
-        panel — see the __main__ demo. The gap is the diversification this
+        panel, see the __main__ demo. The gap is the diversification this
         engine promises and a crash does not deliver.
         """
         sd = np.sqrt(np.diag(self.covariance))
@@ -183,7 +183,7 @@ if __name__ == "__main__":
     def mean_corr(mask: np.ndarray) -> float:
         return float(np.corrcoef(panel.log_returns[mask], rowvar=False)[tri].mean())
 
-    print("CROSS-ASSET CORRELATION — mean pairwise")
+    print("CROSS-ASSET CORRELATION: mean pairwise")
     print(f"  gaussian assumes, in every regime : {gauss.implied_correlation()[tri].mean():.3f}")
     print(f"  calmest 50% of days              : "
           f"{mean_corr(magnitude <= np.quantile(magnitude, 0.50)):.3f}")
@@ -195,7 +195,7 @@ if __name__ == "__main__":
           f"{mean_corr(in_window(date(2022, 1, 1), date(2022, 10, 31))):.3f}")
     print("  ^ one number cannot be all of these. The Gaussian engine prices in")
     print("    diversification that a sharp crisis does not deliver. Note the 2022")
-    print("    row: a slow grinding bear market does NOT spike correlation — it is")
+    print("    row: a slow grinding bear market does NOT spike correlation; it is")
     print("    liquidity crises specifically that do.\n")
 
     # 3. Portfolio outcomes at two horizons.

@@ -1,5 +1,5 @@
 """
-Build step 5a — the block bootstrap. Preserves volatility clustering.
+Build step 5a: the block bootstrap. Preserves volatility clustering.
 
 WHY THIS ENGINE EXISTS
 ----------------------
@@ -11,7 +11,7 @@ drawdown is by definition a *run*. Sampling isolated days smooths away exactly
 the tail persistence a risk tool has to capture.
 
 This engine resamples contiguous **blocks** of historical days instead, so a
-simulated path can contain three real weeks of March 2020 intact — the crash,
+simulated path can contain three real weeks of March 2020 intact: the crash,
 the correlation spike, and the bounce, in the order they actually happened.
 
 BLOCK LENGTH (default 20 trading days ≈ one calendar month)
@@ -19,7 +19,7 @@ BLOCK LENGTH (default 20 trading days ≈ one calendar month)
 The parameter trades two errors against each other:
 
   too short  the block degenerates toward iid and clustering is lost. At
-             length 1 this engine IS the historical bootstrap — a continuity
+             length 1 this engine IS the historical bootstrap, a continuity
              check the tests assert on.
   too long   you have few effectively independent blocks (n_days / L), so
              simulated paths become near-copies of a handful of real stretches
@@ -28,18 +28,18 @@ The parameter trades two errors against each other:
 20 days is long enough to contain a crash and its immediate aftermath, short
 enough to leave ~126 independent blocks in a ten-year panel. It is a parameter,
 not a constant, because the right value depends on the autocorrelation horizon
-of your data — measure it, don't inherit it.
+of your data: measure it, don't inherit it.
 
 TWO LENGTH DISTRIBUTIONS
 ------------------------
-`geometric` (default) — Politis & Romano's *stationary* bootstrap. Block lengths
+`geometric` (default): Politis & Romano's *stationary* bootstrap. Block lengths
 are Geometric(p) with p = 1/L. The name refers to a property of the resampled
 series: because the lengths are random, the result is itself stationary. With
 fixed-length blocks it is not, which biases variance estimates. The randomness
 is the whole trick, and it dissolves the partial-trailing-block problem rather
-than patching it — there is no "clean multiple" to worry about.
+than patching it: there is no "clean multiple" to worry about.
 
-`fixed` — classic moving-block bootstrap, every block exactly L days. Included
+`fixed`: classic moving-block bootstrap, every block exactly L days. Included
 because it is what most references describe, and because comparing the two on
 your own data is more instructive than taking my word for it.
 
@@ -47,7 +47,7 @@ NO BIAS TOWARD ANY PART OF HISTORY
 ----------------------------------
 Both variants are **circular**: blocks wrap around the end of the panel
 (`% t_hist`). The naive alternative restricts block starts to `[0, T - L]` so
-blocks never run off the end, which silently undersamples the final L-1 days —
+blocks never run off the end, which silently undersamples the final L-1 days,
 the most recent history, and usually the part you care most about. Wrapping
 costs one modulo and makes every day equally likely to appear.
 `test_engines.py::test_block_bootstrap_samples_all_history_uniformly` asserts it.
@@ -142,7 +142,7 @@ class BlockBootstrapEngine:
 
         Draws enough whole blocks to cover the horizon, then truncates. The
         trailing block is partial, which is fine precisely because starts are
-        uniform over ALL of history — the partial block is no more likely to
+        uniform over ALL of history, the partial block is no more likely to
         come from the beginning of the panel than from anywhere else.
         """
         t, L = self.panel.t_hist, self.mean_block_days
@@ -171,7 +171,7 @@ def observed_block_length(rows: np.ndarray, t_hist: int) -> float:
     horizon, because the final block of every path is censored by the end of
     the path. With L=60 and horizon=252 a path holds 1 + 251/60 ≈ 5.2 blocks,
     so this returns 252/5.2 ≈ 49, not 60. That is the measurement being cut
-    off, not the sampler drawing short blocks — verify by lengthening the
+    off, not the sampler drawing short blocks, verify by lengthening the
     horizon and watching the number climb toward L.
     """
     continued = (np.diff(rows, axis=1) % t_hist) == 1
@@ -180,7 +180,7 @@ def observed_block_length(rows: np.ndarray, t_hist: int) -> float:
 
 
 def volatility_clustering_score(returns: np.ndarray) -> float:
-    """Lag-1 autocorrelation of |returns| — the standard clustering measure.
+    """Lag-1 autocorrelation of |returns|, the standard clustering measure.
 
     Raw returns are close to unpredictable (efficient markets), but their
     *magnitudes* are strongly autocorrelated: big days follow big days. That

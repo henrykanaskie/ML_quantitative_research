@@ -2,7 +2,7 @@
 THE FROZEN DATA CONTRACT. Read before writing any engine.
 
 Every module talks through the shapes defined here. If a module disagrees with
-this file, the module is wrong. Nothing here computes anything — it defines
+this file, the module is wrong. Nothing here computes anything; it defines
 shapes, validates them, and documents the two places where the shapes are
 subtle enough to get silently wrong.
 
@@ -15,7 +15,7 @@ subtle enough to get silently wrong.
     path matrix       (n_paths, horizon + 1)       portfolio value, starts 1.0
 
 --------------------------------------------------------------------------
-SUBTLETY 1 — why the panel carries an `alive` mask
+SUBTLETY 1: why the panel carries an `alive` mask
 --------------------------------------------------------------------------
 The contract says the returns array has no NaNs. But a survivorship-free panel
 contains companies that stopped trading mid-window, and their post-delisting
@@ -28,14 +28,14 @@ simulated volatility down and makes the portfolio look calmer than it was.
 So the panel carries BOTH: `log_returns` is 0.0-filled (contract-conformant,
 safe to resample), and `alive` is a boolean mask of the same shape recording
 where those zeros are real and where they are padding. The simulator uses
-`alive` to redistribute a dead name's weight across survivors — which is what
-an index does on deletion — instead of leaving capital in a phantom position.
+`alive` to redistribute a dead name's weight across survivors (which is what
+an index does on deletion) instead of leaving capital in a phantom position.
 
 Discarding `alive` and treating the zeros as real returns is survivorship bias
 inverted: not a flattered tail, but a suppressed variance. Both are wrong.
 
 --------------------------------------------------------------------------
-SUBTLETY 2 — log returns do NOT aggregate across assets
+SUBTLETY 2: log returns do NOT aggregate across assets
 --------------------------------------------------------------------------
 Log returns are additive across TIME, which is why we store them:
 
@@ -48,7 +48,7 @@ They are NOT additive across ASSETS. For a portfolio with weights w:
     portfolio_log_return  ==  ln(1 + sum_i w_i * (exp(log_return_i) - 1))  ✓
 
 The wrong version is a geometric-mean approximation. It is close when daily
-moves are small — which is exactly why it survives code review — and it breaks
+moves are small (which is exactly why it survives code review) and it breaks
 down precisely when moves are large, i.e. in the tail this project exists to
 measure. `simulate()` converts to simple space, weights, then converts back.
 `test_contract.py::test_weighting_in_log_space_is_wrong` pins the difference
@@ -75,7 +75,7 @@ class HistoricalPanel:
     Attributes:
         tickers: column order. `log_returns[:, i]` belongs to `tickers[i]`.
         dates: row order, length T_hist.
-        log_returns: ln(1 + simple_return). Dead cells are 0.0 — see `alive`.
+        log_returns: ln(1 + simple_return). Dead cells are 0.0, see `alive`.
         alive: True where the asset actually traded. False marks padding.
         as_of: the hard wall. No data after this date is present, by construction.
     """
@@ -164,7 +164,7 @@ class ReturnEngine(Protocol):
 class RowResamplingEngine(ReturnEngine, Protocol):
     """An engine that works by resampling whole historical ROWS (dates).
 
-    This is an extension of ReturnEngine, not a replacement — `sample()` still
+    This is an extension of ReturnEngine, not a replacement: `sample()` still
     behaves identically. It additionally exposes the row indices it drew.
 
     Why the simulator needs them: to redistribute a delisted name's weight it
@@ -172,7 +172,7 @@ class RowResamplingEngine(ReturnEngine, Protocol):
     up the `alive` mask for that row. Reconstructing that from the returns
     array alone is impossible.
 
-    The Gaussian baseline does NOT implement this — it synthesises returns that
+    The Gaussian baseline does NOT implement this; it synthesises returns that
     correspond to no real date, so it has no rows to report and no way to know
     who was trading. That gap is itself informative: a parametric engine cannot
     represent a delisting at all.
@@ -195,7 +195,7 @@ def validate_engine_output(out: np.ndarray, n_paths: int, horizon: int, n_assets
 
 
 # --------------------------------------------------------------------------
-# Conversions — the only sanctioned way to move between return spaces
+# Conversions: the only sanctioned way to move between return spaces
 # --------------------------------------------------------------------------
 
 

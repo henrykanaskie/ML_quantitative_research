@@ -1,16 +1,16 @@
 """
-Build step 4 — the output layer.
+Build step 4: the output layer.
 
 The report is a risk *control*, not a formatting concern. Its structure enforces
 two of the five modeling rules, and neither is negotiable:
 
-  Rule 4 — report distributions, never a point estimate. No code path here
+  Rule 4: report distributions, never a point estimate. No code path here
            prints a median without the percentile ladder beneath it, and the
            deliverables are the fan chart, the tail percentiles, and the
            max-drawdown distribution. If a reader can skim the top line and
            feel safe, the report has failed.
 
-  Rule 5 — state the model's blind spot. `_limitations()` always runs and is
+  Rule 5: state the model's blind spot. `_limitations()` always runs and is
            never conditional. It names the lookback bounds, the worst drawdown
            actually inside them, and the fact that a bootstrap cannot invent a
            crisis it never saw.
@@ -93,7 +93,7 @@ def _header(r: Report) -> str:
     h = r.paths.horizon
     return "\n".join([
         RULE,
-        f"  PORTFOLIO RISK — {r.portfolio.label}",
+        f"  PORTFOLIO RISK: {r.portfolio.label}",
         RULE,
         f"  holdings   : {', '.join(f'{t} {w:.0%}' for t, w in sorted(r.portfolio.normalised().items()))}",
         f"  capital    : ${r.capital:,.0f}",
@@ -139,7 +139,7 @@ def _ladder(title: str, dist: Distribution) -> str:
     lines += [
         f"\n  mean {dist.mean:+.1%}   median {dist.median:+.1%}   "
         f"range [{dist.worst:+.1%}, {dist.best:+.1%}]",
-        "  (the mean is printed last on purpose — on a skewed distribution it is not",
+        "  (the mean is printed last on purpose, on a skewed distribution it is not",
         "   the outcome to plan around, and nobody experiences it)",
     ]
     return "\n".join(lines)
@@ -167,7 +167,7 @@ def _fan_chart_ascii(r: Report, rows: int = 18, cols: int = 62) -> str:
             ri = int((1 - (series[xi] - lo) / span) * (rows - 1))
             grid[min(max(ri, 0), rows - 1)][ci] = marks[level]
 
-    lines = ["", THIN, "  FAN CHART — portfolio value, percentile bands over time", THIN]
+    lines = ["", THIN, "  FAN CHART: portfolio value, percentile bands over time", THIN]
     for ri, row in enumerate(grid):
         label = f"{(hi - (ri / (rows - 1)) * span) * r.capital:>11,.0f}"
         lines.append(f"  {label} |{''.join(row)}")
@@ -197,7 +197,7 @@ def _baseline_comparison(r: Report) -> str:
     return "\n".join([
         "", THIN, "  WHAT A NORMAL DISTRIBUTION WOULD HAVE HIDDEN", THIN,
         f"  baseline: {r.baseline_name}",
-        "  Same portfolio, same data — only the distributional assumption differs.",
+        "  Same portfolio, same data, only the distributional assumption differs.",
         "  The Gaussian column is a labeled strawman that exists to be beaten,",
         "  never a second opinion.",
         "",
@@ -210,7 +210,7 @@ def _baseline_comparison(r: Report) -> str:
         row("worst drawdown", bd.worst, gd.worst),
         "",
         "  ratio > 1.00 : the normal model UNDERSTATES this risk.",
-        "  ratio < 1.00 : it overstates it — which happens, and is worth",
+        "  ratio < 1.00 : it overstates it, which happens, and is worth",
         "                 understanding rather than explaining away. The central",
         "                 limit theorem pulls compounded returns back toward normal",
         "                 over long horizons, so the gap is widest on drawdown (a",
@@ -226,7 +226,7 @@ def _data_quality(r: Report) -> str:
     if d.delisted:
         shown = ", ".join(f"{t} ({dt})" for t, dt in list(d.delisted.items())[:5])
         lines += [
-            f"  stopped trading mid-window : {len(d.delisted)} — {shown}"
+            f"  stopped trading mid-window : {len(d.delisted)}, {shown}"
             + (" ..." if len(d.delisted) > 5 else ""),
             "    ^ weight redistributed to survivors from that date forward. Returns",
             "      leading INTO the delisting are retained, not discarded.",
@@ -235,7 +235,7 @@ def _data_quality(r: Report) -> str:
         lines.append("  stopped trading mid-window : none")
 
     if d.late_listings:
-        lines.append(f"  listed after window start : {len(d.late_listings)} — "
+        lines.append(f"  listed after window start : {len(d.late_listings)}, "
                      f"{', '.join(list(d.late_listings)[:5])}")
     lines.append(f"  padded cells (not trading) : {d.padded_cell_fraction:.1%}")
 
@@ -243,7 +243,7 @@ def _data_quality(r: Report) -> str:
         lines.append(
             f"  daily moves >60% (possible unadjusted actions) : "
             f"{sum(d.implausible_moves.values())} across {len(d.implausible_moves)} tickers "
-            f"— NOT clipped, inspect manually"
+            f", NOT clipped, inspect manually"
         )
     if not r.paths.weights_were_redistributed:
         lines += [
@@ -263,11 +263,11 @@ def _limitations(r: Report) -> str:
     lb = r.lookback
 
     lines = [
-        "", RULE, "  LIMITATIONS — read before acting on anything above", RULE, "",
+        "", RULE, "  LIMITATIONS: read before acting on anything above", RULE, "",
         "  1. THIS CANNOT INVENT A CRISIS IT NEVER SAW.",
         f"     Every simulated day is a real day from {lb.describe()}.",
         f"     The deepest drawdown that actually occurred there was {worst_seen:.1%}.",
-        f"     The simulated 1st-percentile drawdown is {sim_p1:.1%} — reached by",
+        f"     The simulated 1st-percentile drawdown is {sim_p1:.1%}, reached by",
         "     reshuffling real bad days into a worse sequence, not by imagining a",
         "     worse day. A shock larger than anything in the lookback is outside",
         "     this model entirely.",
@@ -333,7 +333,7 @@ def save_fan_chart(report: Report, path: Path) -> Path:
     ax.plot(days, bands[50], color="#0b2545", lw=2, label="median")
     ax.axhline(report.capital, color="#888", ls="--", lw=1, label="starting capital")
 
-    ax.set_title(f"{report.portfolio.label} — {report.engine_name}\n"
+    ax.set_title(f"{report.portfolio.label} - {report.engine_name}\n"
                  f"{report.paths.n_paths:,} paths resampled from {report.lookback.describe()}")
     ax.set_xlabel("trading days")
     ax.set_ylabel("portfolio value ($)")

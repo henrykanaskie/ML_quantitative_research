@@ -1,7 +1,7 @@
 # Monte Carlo Portfolio Risk Engine
 
 A **risk and planning** tool, not a predictor. Given a set of holdings it
-reports the *distribution* of outcomes — especially the ugly tail. It says
+reports the *distribution* of outcomes, especially the ugly tail. It says
 nothing about what to buy.
 
 The modeling rules that make this trustworthy (no Gaussian-only headline, log
@@ -12,7 +12,7 @@ in [CLAUDE.md](CLAUDE.md). Read that before changing anything under `src/`.
 ## Layout
 
 ```
-src/                      The risk engine. Frozen data contract — see CLAUDE.md.
+src/                      The risk engine. Frozen data contract: see CLAUDE.md.
   contract.py             The one shape every module agrees on.
   data.py                 Loads the historical panel into log returns.
   engines/                Return engines: historical, block, gaussian (baseline).
@@ -58,7 +58,7 @@ SECRET=your-alpaca-secret
 python -m src.cli --portfolio config/portfolio.example.yaml --fan-chart out/fan.png
 
 # Compare against a universe selected from names alive at the START of the
-# window — the honest, survivorship-unbiased view.
+# window: the honest, survivorship-unbiased view.
 python -m src.cli --universe 8
 ```
 
@@ -71,7 +71,7 @@ ruff check src tests && mypy src
 
 ## Data
 
-`data/raw/tickers.csv` and `data/raw/sp500_components_20260117.csv` are tracked —
+`data/raw/tickers.csv` and `data/raw/sp500_components_20260117.csv` are tracked:
 they are small and they are what makes everything else reproducible. The price
 panels (`*.parquet`, `data/correlation/`) are gitignored: they are large and
 regenerable via `pipelines/ingest/` and `research/correlation/`.

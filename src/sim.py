@@ -1,5 +1,5 @@
 """
-Build step 3 — the sim core. Deliberately small.
+Build step 3: the sim core. Deliberately small.
 
 Takes an engine's (n_paths, horizon, n_assets) log returns, applies portfolio
 weights, compounds, and returns a (n_paths, horizon + 1) matrix of portfolio
@@ -9,7 +9,7 @@ The effort in this project belongs in the engines and the output layer, not
 here. But two things in this file are easy to get silently wrong, and both
 would corrupt every number downstream.
 
-TRAP 1 — weighting in log space
+TRAP 1: weighting in log space
 -------------------------------
 Log returns add across TIME, not across ASSETS.
 
@@ -18,19 +18,19 @@ Log returns add across TIME, not across ASSETS.
 
 The wrong form is a geometric-mean approximation. It agrees to ~4 decimal
 places on quiet days, which is why it passes casual review, and diverges
-exactly when moves are large — in the tail. It also systematically *understates*
+exactly when moves are large, in the tail. It also systematically *understates*
 portfolio return (by Jensen's inequality), so it produces a risk report that is
 wrong in the reassuring direction. We convert to simple space, weight, convert
 back. `test_sim.py::test_weighting_in_log_space_understates` measures the gap.
 
-TRAP 2 — dead holdings
+TRAP 2: dead holdings
 ----------------------
 When a name stops trading, its column is 0.0-padded (see contract.py). Leaving
 its weight allocated models capital frozen in a phantom position at exactly
 0% forever, which suppresses portfolio volatility and flatters the tail.
 
 Instead we redistribute its weight across the names trading on that sampled
-day — which is what an index does on deletion. This requires knowing which
+day, which is what an index does on deletion. This requires knowing which
 historical row each simulated day came from, which is why row-resampling
 engines expose `sample_rows`. A parametric engine cannot do this at all: it
 invents days that correspond to no date, so it has no delisting information.
@@ -185,7 +185,7 @@ if __name__ == "__main__":
     w = pf.vector(panel.tickers)
     right = np.log1p(portfolio_simple_returns(panel.log_returns, w))
     wrong = panel.log_returns @ w
-    print("\nTRAP 1 — cumulative portfolio return over the lookback:")
+    print("\nTRAP 1: cumulative portfolio return over the lookback:")
     print(f"  correct (weight in simple space) : {np.expm1(right.sum()):+.1%}")
     print(f"  wrong   (weight in log space)    : {np.expm1(wrong.sum()):+.1%}")
     print(f"  worst single-day gap             : {np.abs(right - wrong).max():.4%}")

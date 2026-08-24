@@ -7,7 +7,7 @@ Parses arguments, builds the objects, prints the report. All validation lives
 in the dataclasses, so a bad input fails in one place with one message whether
 it arrived from the command line, a YAML file, or a notebook.
 
-Uses argparse from the standard library — for a tool this size a CLI dependency
+Uses argparse from the standard library, for a tool this size a CLI dependency
 buys nothing, and argparse is in every Python codebase you will ever join.
 """
 
@@ -98,7 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Equal-weight N tickers ALIVE AT the window start (unbiased selection).")
     g.add_argument("--universe-seed", type=int, default=0)
 
-    w = p.add_argument_group("lookback (explicit on purpose — no silent default)")
+    w = p.add_argument_group("lookback (explicit on purpose, no silent default)")
     w.add_argument("--start", type=parse_date, default=date(2016, 1, 4))
     w.add_argument("--as-of", type=parse_date, default=date(2026, 1, 23),
                    help="HARD WALL. No data after this is read.")
@@ -183,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     except ImportError as exc:
-        print(f"error: engine not built yet — {exc}", file=sys.stderr)
+        print(f"error: engine not built yet: {exc}", file=sys.stderr)
         return 1
 
     text = render(report)

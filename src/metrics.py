@@ -1,7 +1,7 @@
 """
 Risk metrics. Pure numpy over a (n_paths, horizon + 1) path matrix.
 
-Every function returns a *distribution* — one number per path — never a single
+Every function returns a *distribution*, one number per path, never a single
 summary. Collapsing to a scalar is the output layer's job, and the output layer
 is required to show the spread beside it (modeling rule 4).
 
@@ -56,7 +56,7 @@ def value_at_risk(outcomes: np.ndarray, level: float = 0.95) -> float:
 
     VaR's flaw: it says nothing about how far past the threshold things go. Two
     portfolios with identical VaR can hide very different disasters. Never
-    quote it alone — that is what CVaR is for.
+    quote it alone: that is what CVaR is for.
     """
     _check_level(level)
     return float(-np.quantile(outcomes, 1.0 - level))
@@ -65,7 +65,7 @@ def value_at_risk(outcomes: np.ndarray, level: float = 0.95) -> float:
 def conditional_value_at_risk(outcomes: np.ndarray, level: float = 0.95) -> float:
     """Expected Shortfall: the AVERAGE loss given you are past the VaR.
 
-    Lead with this. It is coherent (sub-additive — combining two portfolios can
+    Lead with this. It is coherent (sub-additive, combining two portfolios can
     never increase it, which VaR can absurdly do) and it responds to the shape
     of the tail rather than one point on it.
     """

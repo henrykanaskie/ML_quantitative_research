@@ -1,4 +1,4 @@
-"""Sim core — the two traps documented in src/sim.py, plus path-matrix shape."""
+"""Sim core: the two traps documented in src/sim.py, plus path-matrix shape."""
 
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ def test_weighting_in_log_space_understates_and_is_wrong():
 
     Weighting in log space gives ln(1.1)*0.5 + ln(0.9)*0.5 = -0.00504, i.e.
     -0.5%, for a portfolio whose true return is exactly 0%. The error is always
-    in the reassuring direction (Jensen's inequality) and grows with dispersion
-    — so it is smallest in calm markets and largest in the tail.
+    in the reassuring direction (Jensen's inequality) and grows with dispersion,
+    so it is smallest in calm markets and largest in the tail.
     """
     log = np.log1p(np.array([[0.10, -0.10]]))
     w = np.array([0.5, 0.5])

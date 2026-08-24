@@ -1,5 +1,5 @@
 """
-Build step 2 — the historical bootstrap. The workhorse engine.
+Build step 2: the historical bootstrap. The workhorse engine.
 
 THE ONE IDEA
 ------------
@@ -10,8 +10,8 @@ It resamples **row indices**, not returns.
 
 Because a row is a *date*, every asset's return in a sampled day comes from the
 same real day. Sample 2020-03-16 and you get every holding's actual crash-day
-move together. Cross-asset correlation — including the way correlations
-converge toward 1 in a crash and diversification stops working — is reproduced
+move together. Cross-asset correlation (including the way correlations
+converge toward 1 in a crash and diversification stops working) is reproduced
 exactly, with **no correlation matrix anywhere**.
 
 That is the failure a parametric engine cannot escape: it estimates covariance
@@ -23,8 +23,8 @@ worst thing you could do to this module. `test_engines.py` asserts against it.
 
 WHAT THIS ENGINE DOES NOT PRESERVE
 ----------------------------------
-Time structure. Days are drawn independently, so volatility clustering — the
-fact that violent days arrive in streaks — is destroyed. That is precisely the
+Time structure. Days are drawn independently, so volatility clustering (the
+fact that violent days arrive in streaks) is destroyed. That is precisely the
 gap `block.py` exists to fill, and why this engine is the baseline workhorse
 rather than the final answer.
 """

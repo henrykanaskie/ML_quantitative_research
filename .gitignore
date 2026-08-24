@@ -9,7 +9,7 @@ config/
 # --- Generated datasets ------------------------------------------------------
 # Large, regenerable market data stays on disk but out of version control.
 # The small reproducible inputs under data/raw/ (tickers.csv, the S&P
-# components table) ARE tracked — they are what makes the rest reproducible.
+# components table) ARE tracked: they are what makes the rest reproducible.
 *.parquet
 data/correlation/
 

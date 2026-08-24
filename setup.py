@@ -4,7 +4,7 @@ Packaging for the Monte Carlo Portfolio Risk Engine.
     pip install -e . && pip install -r requirements.txt
 
 The editable install is what makes `from src.data import ...` resolve the same
-way from pytest, a notebook, or the CLI — the tests already import through the
+way from pytest, a notebook, or the CLI; the tests already import through the
 `src.` prefix, so the package name stays `src` rather than being renamed here.
 
 Dependencies are read from the requirements files so there is exactly one place
@@ -31,7 +31,7 @@ setup(
     name="mc-portfolio-risk",
     version="0.1.0",
     description=(
-        "Monte Carlo portfolio risk engine — reports outcome distributions and "
+        "Monte Carlo portfolio risk engine: reports outcome distributions and "
         "tail risk, not return predictions."
     ),
     long_description=(HERE / "CLAUDE.md").read_text() if (HERE / "CLAUDE.md").exists() else "",

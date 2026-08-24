@@ -1,5 +1,5 @@
 """
-Step 1b — the data layer. Parquet -> HistoricalPanel.
+Step 1b: the data layer. Parquet -> HistoricalPanel.
 
 The lookback is a required, explicit parameter. There is deliberately no
 default: a silent lookback is the most consequential hidden assumption a risk
@@ -24,7 +24,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PANEL_PATH = PROJECT_ROOT / "data" / "raw" / "sp500_historical_data.parquet"
 
 # A one-day move beyond this is almost certainly an unadjusted corporate action
-# rather than a real return. Reported, never clipped — clipping outliers is how
+# rather than a real return. Reported, never clipped: clipping outliers is how
 # you delete the fat tail you are trying to measure.
 IMPLAUSIBLE_DAILY_MOVE = 0.60
 
@@ -66,7 +66,7 @@ def load_panel(
     history. That step is survivorship bias, and it is the single most common
     way a backtest quietly flatters its own tail. A name that traded for
     eighteen months and then went to zero contributes eighteen months of real
-    returns — including the ones on the way down.
+    returns, including the ones on the way down.
     """
     if not panel_path.exists():
         raise FileNotFoundError(
@@ -153,7 +153,7 @@ def universe_alive_at_start(
     """Pick n tickers trading at the START of the window. The unbiased selection.
 
     Selecting on "still trading at as_of" would guarantee every holding
-    survived the whole window — knowledge no investor had at the time. This
+    survived the whole window, knowledge no investor had at the time. This
     selects from the names actually available on day one and lets some of them
     die, which is the point.
     """

@@ -1,4 +1,4 @@
-# Monte Carlo Portfolio Risk Engine — runtime dependencies
+# Monte Carlo Portfolio Risk Engine: runtime dependencies
 # Versions are the ones this project is developed against (see quant_venv).
 # Dev/test tooling lives in requirements-dev.txt.
 

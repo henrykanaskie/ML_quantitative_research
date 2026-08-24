@@ -1,7 +1,7 @@
-# src — Monte Carlo portfolio risk engine
+# src: Monte Carlo portfolio risk engine
 
 Answers one question: **given holdings you already chose, what is the
-distribution of outcomes — especially the ugly tail?** It is a risk and
+distribution of outcomes, especially the ugly tail?** It is a risk and
 planning tool, not a predictor. It says nothing about what to buy.
 
 ```bash
@@ -14,7 +14,7 @@ planning tool, not a predictor. It says nothing about what to buy.
 ## Reading order
 
 Every module runs standalone and prints a demo of only its own job. This is the
-fastest way in — run it, then read the source beside the output.
+fastest way in: run it, then read the source beside the output.
 
 ```bash
 ./quant_venv/bin/python -m src.data                # prices -> log-return panel
@@ -48,7 +48,7 @@ returns = panel.log_returns[rows]                     # (n_paths, horizon, n_ass
 
 The indirection through *row indices* is the whole design. A row is a **date**,
 so every asset in a sampled day comes from the same real day. Sample
-2020-03-16 and you get every holding's actual crash-day move together —
+2020-03-16 and you get every holding's actual crash-day move together,
 including the fact that correlations converge toward 1 in a crash and
 diversification stops working. Reproduced exactly, with **no correlation matrix
 anywhere**.
@@ -70,8 +70,8 @@ WRONG:  portfolio_log = Σ wᵢ · logᵢ
 RIGHT:  portfolio_log = ln(1 + Σ wᵢ · (exp(logᵢ) − 1))
 ```
 
-The wrong form agrees to ~4 decimals on quiet days — which is why it survives
-review — and diverges exactly when moves are large. Measured over this
+The wrong form agrees to ~4 decimals on quiet days (which is why it survives
+review) and diverges exactly when moves are large. Measured over this
 lookback on the equal-weight 4-stock portfolio: **+654.9% correct vs +540.0%
 wrong.** It errs in the reassuring direction (Jensen's inequality), so it
 produces a risk report that is comfortably wrong.
@@ -80,7 +80,7 @@ produces a risk report that is comfortably wrong.
 contract's no-NaN rule. Leaving its weight allocated models capital frozen in a
 phantom position at exactly 0% forever, which suppresses volatility and
 flatters the tail. Instead the panel carries an `alive` mask and the simulator
-redistributes that weight to the names trading that day — what an index does on
+redistributes that weight to the names trading that day, what an index does on
 deletion. Returns *leading into* the delisting are kept.
 
 ---
@@ -95,7 +95,7 @@ past it is never read.
 ```
 
 1,045 days of history and the COVID crash is invisible. Compare its tail to the
-full-window run — that gap is what "a bootstrap cannot invent a crisis it never
+full-window run: that gap is what "a bootstrap cannot invent a crisis it never
 saw" means in numbers.
 
 **Reintroduce survivorship bias, then remove it.**
@@ -107,7 +107,7 @@ saw" means in numbers.
 
 The `--universe` run picks from names available in 2016 and lets some die (AK
 Steel, Legg Mason, Kansas City Southern, DISH...). The hand-picked run selects
-on knowing they survived to 2026 — knowledge nobody had.
+on knowing they survived to 2026, knowledge nobody had.
 
 **Watch a delisting flow through.**
 
@@ -122,14 +122,14 @@ cells are padding.
 
 ## Reading the report
 
-Ordered **tail first, mean last** on purpose — whatever comes first is what gets
+Ordered **tail first, mean last** on purpose, whatever comes first is what gets
 remembered.
 
-- **VaR 95%** — the loss exceeded 1 year in 20. Says nothing about how far past
+- **VaR 95%**: the loss exceeded 1 year in 20. Says nothing about how far past
   it you go. Never quote alone.
-- **CVaR 95%** — the *average* loss once inside that worst 5%. Coherent
+- **CVaR 95%**: the *average* loss once inside that worst 5%. Coherent
   (sub-additive, which VaR is not) and responsive to tail shape. Lead with it.
-- **Max drawdown** — the worst loss along the way. Investors rarely fail
+- **Max drawdown**: the worst loss along the way. Investors rarely fail
   because the ten-year number was bad; they fail because a 45% drawdown in year
   three made them sell at the bottom.
 
@@ -146,14 +146,14 @@ the moment it is doing its job.
 | 2 | Historical bootstrap engine | done |
 | 3 | Sim core | done |
 | 4 | Output layer (fan chart, tails, drawdown dist, disclaimer) | done |
-| 5a | `engines/block.py` — volatility clustering | done |
-| 5b | `engines/gaussian.py` — labeled baseline | done |
+| 5a | `engines/block.py`: volatility clustering | done |
+| 5b | `engines/gaussian.py`: labeled baseline | done |
 | 5c | `@stats-validator` verification pass | **pending** |
 | 5d | `@finance-reviewer` domain audit | **pending** |
 
 95 tests pass, 5 skip (row-resampling checks correctly skipped for the
 parametric engine). The two audit agents are installed in `.claude/agents/` and
-have not yet run — everything above was written by one author, so an
+have not yet run, everything above was written by one author, so an
 independent read is still owed.
 
 ---
@@ -172,7 +172,7 @@ iid annihilates it. Blocks recover ~94%.
 **The Gaussian baseline fails hardest where it matters.** Single-day AAPL
 returns: excess kurtosis **6.70 real vs 0.02 fitted**; 8 days beyond 5 sigma in
 2,528 where a normal predicts 0.0007. And the static correlation matrix cannot
-represent regime change — mean pairwise correlation across AAPL/MSFT/JPM/XOM:
+represent regime change: mean pairwise correlation across AAPL/MSFT/JPM/XOM:
 
 | regime | correlation |
 | --- | --- |
@@ -183,7 +183,7 @@ represent regime change — mean pairwise correlation across AAPL/MSFT/JPM/XOM:
 | 2022 bear market | 0.425 |
 
 Note the last row. "Correlations go to 1 in a crash" is true of March 2020 and
-**false** of 2022 — a slow grinding bear market does not spike correlation, a
+**false** of 2022, a slow grinding bear market does not spike correlation, a
 sharp liquidity crisis does. The blanket version of that claim is folklore.
 
 **The horizon decides how much the Gaussian hides.** Block engine vs baseline:
@@ -195,7 +195,7 @@ sharp liquidity crisis does. The blanket version of that claim is folklore.
 
 The central limit theorem pulls *compounded* returns back toward normal, so a
 one-year horizon partially Gaussianises no matter how fat each day's tail is.
-Drawdown resists longest because it is a **path** statistic — it depends on the
+Drawdown resists longest because it is a **path** statistic, it depends on the
 order days arrive in, which the CLT says nothing about. If you only ever check
 annual terminal returns, you will conclude the normal assumption is harmless.
 It isn't; you picked the horizon that hides it.
