@@ -58,6 +58,21 @@ excess kurtosis `6.70 → 6.75`. Fat tails and co-movement both survive.
 
 ---
 
+## The modeling rules
+
+1. **No Gaussian-only modeling as the product.** The normal engine is a labeled
+   baseline that shows how badly it understates tails. Never the default.
+2. **Log returns everywhere** for the return series. Convert to simple returns
+   only to weight across assets and to display.
+3. **Correlation comes from sampling joint historical days**, not from a fixed
+   correlation matrix.
+4. **Report distributions, never a point estimate.** The deliverable is the fan
+   chart, the tail percentiles and the max-drawdown distribution.
+5. **State the model's own blind spot in the output.** A bootstrap can only
+   resample history it has seen.
+
+---
+
 ## The two traps that would silently corrupt everything
 
 Both are documented at length in the source. Both have tests.
@@ -73,8 +88,8 @@ RIGHT:  portfolio_log = ln(1 + Σ wᵢ · (exp(logᵢ) − 1))
 The wrong form agrees to ~4 decimals on quiet days (which is why it survives
 review) and diverges exactly when moves are large. Measured over this
 lookback on the equal-weight 4-stock portfolio: **+654.9% correct vs +540.0%
-wrong.** It errs in the reassuring direction (Jensen's inequality), so it
-produces a risk report that is comfortably wrong.
+wrong.** It always understates the return (Jensen's inequality), so losses look
+bigger and gains smaller than they really were.
 
 **2. Dead holdings.** A delisted name's cells are 0.0-padded to satisfy the
 contract's no-NaN rule. Leaving its weight allocated models capital frozen in a
@@ -96,12 +111,19 @@ The raw parquet is never edited. `load_panel` cleans it on every load:
   of 10+ trading days starts a new security, and no return ever links the two.
   `--holdings` uses the security trading at `--as-of`, because that is what you
   own. `--universe` uses the one trading at `--start`. The report prints which
-  dates were used. A relisting after a long halt (SMCI) is split the same way,
-  since prices alone cannot tell the two cases apart.
+  dates were used. **Splitting is an assumption:** a relisting of the same
+  company after a long halt (SMCI) is split the same way, since prices alone
+  cannot tell the two cases apart, and its earlier history is dropped.
 - **Renames.** FB and META are one history stored twice. The 25 pairs in
   `RENAMES` are only those the file itself proves: identical returns, and
   identical volume in all but one, up to the change. Other renames still look
   like delistings.
+- **Spin-offs and special dividends booked as crashes.** RTX shows -71% on the
+  day Carrier and Otis were spun off; holders lost about 8%.
+  `CORRECTED_RETURNS` fixes the seven days where Yahoo Finance records the
+  action on that date and its adjusted return differs. The report lists any it
+  used. Moves Yahoo cannot settle, mostly delisted names (WRK, TGNA, ARNC), are
+  left in and flagged as "daily moves >60%". Smaller spin-offs are not detected.
 
 **The loss after the last trade is an assumption.** The file ends SIVB at
 $106.04, the day before it was seized, and never shows what holders got back.
@@ -124,14 +146,16 @@ file cannot prove.
 ## Things to actually try
 
 **Time-travel.** `--as-of` is a hard wall enforced in the polars query, so data
-past it is never read.
+past it is never read. Without it the CLI uses the whole price file, 2016-01-04
+to 2026-01-23, and prints that window in the report.
 
 ```bash
 ./quant_venv/bin/python -m src.cli --holdings AAPL,MSFT,JPM,XOM --as-of 2020-03-01
 ```
 
-1,045 days of history and the COVID crash is invisible. Compare its tail to the
-full-window run: that gap is what "a bootstrap cannot invent a crisis it never
+1,045 days of history. The last week of February 2020 is in there (worst day
+-5.9%), but the March crash is not. Compare its tail to the full-window run:
+that gap is what "a bootstrap cannot invent a crisis it never
 saw" means in numbers.
 
 **Reintroduce survivorship bias, then remove it.**
@@ -186,13 +210,11 @@ the moment it is doing its job.
 | 4 | Output layer (fan chart, tails, drawdown dist, disclaimer) | done |
 | 5a | `engines/block.py`: volatility clustering | done |
 | 5b | `engines/gaussian.py`: labeled baseline | done |
-| 5c | `@stats-validator` verification pass | **pending** |
-| 5d | `@finance-reviewer` domain audit | **pending** |
+| 5c | Walk-forward check of the forecasts (`research/validation/`) | done |
+| 5d | Independent review of the statistics and the finance | **pending** |
 
-105 tests pass, 5 skip (row-resampling checks correctly skipped for the
-parametric engine). The two audit agents are installed in `.claude/agents/` and
-have not yet run, everything above was written by one author, so an
-independent read is still owed.
+117 tests pass, 5 skip (row-resampling checks correctly skipped for the
+parametric engine). Without the price panel most engine tests skip too.
 
 ---
 
@@ -254,3 +276,35 @@ It isn't; you picked the statistic that hides it.
 The gap needs the block engine. The default iid engine shuffles days
 independently, and its one-year drawdowns come out about the same as the
 Gaussian's (0.98x to 1.05x).
+
+---
+
+## Do the forecasts hold up?
+
+```bash
+./quant_venv/bin/python -m research.validation.var_backtest
+```
+
+Every 21 trading days from 2019 on, this loads only the data known that day,
+forecasts the next 21 days, and checks what then happened. Ten random 8-name
+portfolios of 2016 index members, 84 windows each, 840 in all:
+
+| forecast broken | expected | iid (default) | block | Gaussian |
+| --- | --- | --- | --- | --- |
+| VaR 95% | 42 | 30 | 43 | 44 |
+| VaR 99% | 8.4 | 20 | 17 | 22 |
+| 5th-percentile drawdown | 42 | 61 | 52 | 81 |
+| average loss once VaR 95% broke | | 14.6% | 13.0% | 12.6% |
+| what CVaR 95% had forecast | | 10.0% | 12.5% | 9.2% |
+
+- The block engine is the best calibrated of the three. Its VaR 95% and CVaR 95%
+  match what happened.
+- **All three understate the 1-in-100 loss.** It was exceeded at least twice as
+  often as it should be, so read "1-in-100" in the report as nearer 1-in-50.
+- The default iid engine is too mild once things go wrong: real losses beyond
+  its VaR averaged 14.6% against a forecast of 10.0%.
+
+The ten portfolios share the same 84 periods, March 2020 among them, so this is
+far less evidence than 840 independent trials. For AAPL/MSFT/JPM/XOM alone, 84
+windows cannot tell the engines apart. Real losses include the assumed -99% day
+for failed companies.

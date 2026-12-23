@@ -34,7 +34,7 @@ setup(
         "Monte Carlo portfolio risk engine: reports outcome distributions and "
         "tail risk, not return predictions."
     ),
-    long_description=(HERE / "CLAUDE.md").read_text() if (HERE / "CLAUDE.md").exists() else "",
+    long_description=(HERE / "README.md").read_text(),
     long_description_content_type="text/markdown",
     author="henrykanaskie",
     url="https://github.com/henrykanaskie/ML_quantitative_research",
@@ -48,6 +48,7 @@ setup(
         "pipelines.filters",
         "research",
         "research.correlation",
+        "research.validation",
     ],
     python_requires=">=3.11",
     install_requires=read_requirements("requirements.txt"),
