@@ -75,10 +75,20 @@ def parse_date(raw: str) -> date:
 def load_portfolio_yaml(path: Path) -> tuple[dict[str, float], str]:
     import yaml
 
-    doc = yaml.safe_load(path.read_text()) or {}
+    text = path.read_text()
+    doc = yaml.safe_load(text) or {}
     holdings = doc.get("holdings")
     if not isinstance(holdings, dict) or not holdings:
         raise ValueError(f"{path} must contain a non-empty `holdings:` mapping")
+    # YAML silently keeps the last of two equal keys, so count them in the source.
+    listed = [
+        ticker.value.upper()
+        for key, block in yaml.compose(text).value if key.value == "holdings"
+        for ticker, _ in block.value
+    ]
+    repeated = sorted({t for t in listed if listed.count(t) > 1})
+    if repeated:
+        raise ValueError(f"{path} lists {', '.join(repeated)} twice; give each one weight")
     return {str(k).upper(): float(v) for k, v in holdings.items()}, str(doc.get("label", path.stem))
 
 

@@ -8,6 +8,9 @@ compare with what the same portfolio really did over those days. The windows do
 not overlap, so within one portfolio the breaches can be counted as separate
 trials. Different portfolios share the same dates and are not independent.
 
+Forecasts resample days on which since-dead holdings still traded, exactly as
+the report does, while the outcome is that of the holdings alive at the time.
+
 A few dozen windows is little evidence. A 99% VaR expects less than one breach
 here, so only a badly wrong 99% forecast can show up.
 """
@@ -50,6 +53,7 @@ LEVELS = (0.95, 0.99)
 class Forecasts:
     """One engine's forecasts for one portfolio, one entry per window."""
 
+    window: np.ndarray  # first day of each window
     realized_return: np.ndarray
     realized_drawdown: np.ndarray
     var: dict[float, np.ndarray]  # level -> forecast loss, positive
@@ -114,6 +118,7 @@ def backtest(
     for name, rows in forecast.items():
         f = np.array(rows)
         out[name] = Forecasts(
+            window=full.dates[list(starts)],
             realized_return=actual[:, 0],
             realized_drawdown=actual[:, 1],
             var={level: f[:, k] for k, level in enumerate(LEVELS)},
@@ -133,9 +138,16 @@ def report(label: str, results: dict[str, Forecasts], p_value: bool = True) -> s
         for check, breached, rate in checks:
             k = int(breached.sum())
             line = f"  {name:<11}{check:<12}{k:>4} breaches, expected {n * rate:>5.1f}"
+            if not p_value:
+                line += f"   in {len(set(r.window[breached]))} different periods"
             if p_value:
                 line += f"   p={binomtest(k, n, rate).pvalue:.2f}"
             lines.append(line)
+        if not p_value:
+            days, counts = np.unique(r.window[r.breaches(0.99)], return_counts=True)
+            worst = sorted(zip(counts, days, strict=True), reverse=True)[:3]
+            shown = ", ".join(f"{day} ({count})" for count, day in worst)
+            lines.append(f"  {name:<11}VaR 99% broke most in the periods starting {shown}")
         hit = r.breaches(0.95)
         if hit.any():
             lines.append(
@@ -151,6 +163,7 @@ def pool(runs: list[dict[str, Forecasts]]) -> dict[str, Forecasts]:
 
     return {
         name: Forecasts(
+            window=join([r[name].window for r in runs]),
             realized_return=join([r[name].realized_return for r in runs]),
             realized_drawdown=join([r[name].realized_drawdown for r in runs]),
             var={level: join([r[name].var[level] for r in runs]) for level in LEVELS},

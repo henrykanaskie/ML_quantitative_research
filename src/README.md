@@ -213,7 +213,7 @@ the moment it is doing its job.
 | 5c | Walk-forward check of the forecasts (`research/validation/`) | done |
 | 5d | Independent review of the statistics and the finance | **pending** |
 
-117 tests pass, 5 skip (row-resampling checks correctly skipped for the
+119 tests pass, 5 skip (row-resampling checks correctly skipped for the
 parametric engine). Without the price panel most engine tests skip too.
 
 ---
@@ -297,14 +297,18 @@ portfolios of 2016 index members, 84 windows each, 840 in all:
 | average loss once VaR 95% broke | | 14.6% | 13.0% | 12.6% |
 | what CVaR 95% had forecast | | 10.0% | 12.5% | 9.2% |
 
-- The block engine is the best calibrated of the three. Its VaR 95% and CVaR 95%
-  match what happened.
-- **All three understate the 1-in-100 loss.** It was exceeded at least twice as
-  often as it should be, so read "1-in-100" in the report as nearer 1-in-50.
-- The default iid engine is too mild once things go wrong: real losses beyond
-  its VaR averaged 14.6% against a forecast of 10.0%.
+Read it with care:
 
-The ten portfolios share the same 84 periods, March 2020 among them, so this is
-far less evidence than 840 independent trials. For AAPL/MSFT/JPM/XOM alone, 84
-windows cannot tell the engines apart. Real losses include the assumed -99% day
-for failed companies.
+- **It is mostly one event.** 18 of the 20 iid breaches of VaR 99%, 16 of the 17
+  for block and 18 of the 22 for the Gaussian fall in the two periods covering
+  the COVID crash. Outside them the 99% forecasts were rarely broken. What this
+  shows is the first limitation in every report: with no crash in the history
+  known at the time, no engine saw one coming.
+- The block engine came closest overall. Once losses passed VaR 95%, its CVaR was
+  near the real average, while the iid default and the Gaussian were too mild.
+- The ten portfolios share the same 84 periods, so this is far less evidence than
+  840 independent trials. For AAPL/MSFT/JPM/XOM alone, 84 windows cannot tell the
+  engines apart.
+- It covers 21-day forecasts only. The report defaults to 252 days, and ten years
+  of prices hold too few separate years to check that.
+- Real losses include the assumed -99% day for failed companies.

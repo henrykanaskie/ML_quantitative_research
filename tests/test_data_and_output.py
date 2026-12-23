@@ -10,7 +10,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from src.cli import main, parse_holdings
+from src.cli import load_portfolio_yaml, main, parse_holdings
 from src.data import (
     CORRECTED_RETURNS,
     DEFAULT_PANEL_PATH,
@@ -317,6 +317,16 @@ def test_bad_input_is_a_message_not_a_traceback(tmp_path, capsys):
 def test_a_ticker_listed_twice_is_rejected():
     with pytest.raises(argparse.ArgumentTypeError, match="listed twice"):
         parse_holdings("AAPL:1,aapl:3")
+
+
+@pytest.mark.parametrize("second", ["AAPL", "aapl"])
+def test_a_ticker_listed_twice_in_a_portfolio_file_is_rejected(tmp_path, second):
+    path = tmp_path / "p.yaml"
+    path.write_text(f"holdings:\n  AAPL: 1\n  {second}: 3\n")
+    with pytest.raises(ValueError, match="AAPL twice"):
+        load_portfolio_yaml(path)
+    path.write_text("label: x\nholdings:\n  AAPL: 1\n  MSFT: 3\n")
+    assert load_portfolio_yaml(path) == ({"AAPL": 1.0, "MSFT": 3.0}, "x")
 
 
 @needs_panel
