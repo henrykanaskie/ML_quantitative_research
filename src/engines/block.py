@@ -155,7 +155,7 @@ class BlockBootstrapEngine:
 
     def sample(self, n_paths: int, horizon: int, rng: np.random.Generator) -> np.ndarray:
         rows = self.sample_rows(n_paths, horizon, rng)
-        out = self.panel.log_returns[rows]
+        out: np.ndarray = self.panel.log_returns[rows]
         validate_engine_output(out, n_paths, horizon, self.n_assets)
         return out
 
@@ -175,8 +175,8 @@ def observed_block_length(rows: np.ndarray, t_hist: int) -> float:
     horizon and watching the number climb toward L.
     """
     continued = (np.diff(rows, axis=1) % t_hist) == 1
-    n_breaks = (~continued).sum() + rows.shape[0]  # every path starts a block
-    return rows.size / max(n_breaks, 1)
+    n_breaks = int((~continued).sum()) + rows.shape[0]  # every path starts a block
+    return float(rows.size / max(n_breaks, 1))
 
 
 def volatility_clustering_score(returns: np.ndarray) -> float:

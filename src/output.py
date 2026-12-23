@@ -28,6 +28,7 @@ import numpy as np
 
 from src.contract import HistoricalPanel
 from src.data import Lookback, PanelDiagnostics
+from src.engines.historical import HistoricalBootstrapEngine
 from src.metrics import (
     Distribution,
     fan_quantiles,
@@ -100,11 +101,12 @@ def render(report: Report) -> str:
 
 def _header(r: Report) -> str:
     h = r.paths.horizon
+    holdings = ", ".join(f"{t} {w:.0%}" for t, w in sorted(r.portfolio.normalised().items()))
     return "\n".join([
         RULE,
         f"  PORTFOLIO RISK: {r.portfolio.label}",
         RULE,
-        f"  holdings   : {', '.join(f'{t} {w:.0%}' for t, w in sorted(r.portfolio.normalised().items()))}",
+        f"  holdings   : {holdings}",
         f"  capital    : ${r.capital:,.0f}",
         f"  horizon    : {h} trading days (~{h / 252:.1f} years)",
         f"  engine     : {r.engine_name}",
@@ -117,10 +119,11 @@ def _header(r: Report) -> str:
 def _tail_first(r: Report) -> str:
     """The tail, in dollars, before anything else."""
     cap, t, d = r.capital, r.terminal, r.drawdown
+    p1, p5 = t.ladder[1], t.ladder[5]
     return "\n".join([
         "", THIN, "  THE TAIL  (read this before the averages)", THIN,
-        f"  1-in-20 bad outcome : you end at {cap * (1 + t.ladder[5]):>12,.0f}  ({t.ladder[5]:+.1%})",
-        f"  1-in-100 bad outcome: you end at {cap * (1 + t.ladder[1]):>12,.0f}  ({t.ladder[1]:+.1%})",
+        f"  1-in-20 bad outcome : you end at {cap * (1 + p5):>12,.0f}  ({p5:+.1%})",
+        f"  1-in-100 bad outcome: you end at {cap * (1 + p1):>12,.0f}  ({p1:+.1%})",
         f"  worst simulated     : you end at {cap * (1 + t.worst):>12,.0f}  ({t.worst:+.1%})",
         "",
         f"  VaR  95% : lose at least  {t.var(0.95):>6.1%}  in the worst 1-in-20 outcomes",
@@ -275,6 +278,9 @@ def _data_quality(r: Report) -> str:
             *(f"      {t}: {first} to {last}" for t, (first, last) in d.reused.items()),
         ]
 
+    if d.corrected:
+        lines.append("  spin-off or special dividend corrected : "
+                     + ", ".join(f"{t} ({day})" for t, day in d.corrected.items()))
     if d.implausible_moves:
         lines.append(
             f"  daily moves >60% (possible unadjusted actions) : "
@@ -349,9 +355,18 @@ def _limitations(r: Report) -> str:
         "     Transaction costs, taxes, slippage, liquidity limits in a crash,",
         "     leverage, financing costs, and any change to the portfolio over the",
         "     horizon. Weights are held fixed with implicit daily rebalancing.",
-        "",
-        RULE,
     ]
+
+    if r.engine_name == HistoricalBootstrapEngine.name:
+        lines += [
+            "",
+            "  7. THIS ENGINE SHUFFLES DAYS INDEPENDENTLY.",
+            "     Real bad days arrive in streaks and here they do not, so drawdowns are",
+            "     understated. Rerun with --engine block, which keeps runs of days",
+            "     together, before relying on a drawdown.",
+        ]
+
+    lines += ["", RULE]
     return "\n".join(lines)
 
 

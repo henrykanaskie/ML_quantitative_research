@@ -58,7 +58,7 @@ class HistoricalBootstrapEngine:
     def sample(self, n_paths: int, horizon: int, rng: np.random.Generator) -> np.ndarray:
         """(n_paths, horizon, n_assets) of log returns, drawn from real days."""
         rows = self.sample_rows(n_paths, horizon, rng)
-        out = self.panel.log_returns[rows]
+        out: np.ndarray = self.panel.log_returns[rows]
         validate_engine_output(out, n_paths, horizon, self.n_assets)
         return out
 

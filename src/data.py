@@ -1,9 +1,10 @@
 """
 Step 1b: the data layer. Parquet -> HistoricalPanel.
 
-The lookback is a required, explicit parameter. There is deliberately no
-default: a silent lookback is the most consequential hidden assumption a risk
-tool can have, because it alone decides whether a crisis is in the sample.
+The lookback is a required, explicit parameter with no default here: a silent
+lookback is the most consequential hidden assumption a risk tool can have,
+because it alone decides whether a crisis is in the sample. (The command line
+does default to the whole price file, and prints the window in every report.)
 
 `as_of` is a hard wall enforced in the polars query itself, so data after it is
 never read, let alone used. Everything downstream inherits that guarantee.
@@ -83,6 +84,21 @@ RENAMES: dict[str, tuple[str, date]] = {
     "WRK": ("SW", date(2024, 7, 5)),
 }
 
+# Days on which the price file books a spin-off or special dividend as a crash:
+# (ticker, date) -> the simple return a holder really had. Only days where Yahoo
+# Finance records the corporate action on that date AND its adjusted return
+# differs. Values are Yahoo's, read 2026-12-23. Moves it cannot settle (delisted
+# names, or no action on record) stay in the data and are flagged in the report.
+CORRECTED_RETURNS: dict[tuple[str, date], float] = {
+    ("APTV", date(2017, 12, 5)): 0.0154,  # Delphi Technologies spin-off, file says -72%
+    ("ASH", date(2017, 5, 15)): 0.0565,  # Valvoline spin-off, file says -48%
+    ("CNX", date(2017, 11, 29)): 0.0025,  # coal business spin-off, file says -90%
+    ("EQT", date(2018, 11, 13)): -0.0157,  # Equitrans spin-off, file says -57%
+    ("KDP", date(2018, 7, 10)): 0.1145,  # $103.75 special dividend, file says -82%
+    ("MTW", date(2016, 3, 4)): 0.0531,  # foodservice business spin-off, file says -76%
+    ("RTX", date(2020, 4, 3)): -0.0776,  # Carrier and Otis spin-offs, file says -71%
+}
+
 
 @dataclass(frozen=True)
 class Lookback:
@@ -112,6 +128,7 @@ class PanelDiagnostics:
     failed_delisting_return: float | None = None  # the assumption applied to "failed" exits
     renamed: dict[str, str] = field(default_factory=dict)  # requested ticker -> series used
     reused: dict[str, tuple[date, date]] = field(default_factory=dict)  # ticker -> history used
+    corrected: dict[str, date] = field(default_factory=dict)  # ticker -> day in CORRECTED_RETURNS
 
 
 def _split_securities(prices: pl.DataFrame, calendar: list[date]) -> pl.DataFrame:
@@ -177,7 +194,8 @@ def load_panel(
     """
     if not panel_path.exists():
         raise FileNotFoundError(
-            f"price panel missing at {panel_path}. Run pipelines/ingest/get_sp_by_date.py first."
+            f"price panel missing at {panel_path}. "
+            "Run python -m pipelines.ingest.get_sp_by_date first."
         )
     if not tickers:
         raise ValueError("tickers must be non-empty")
@@ -250,6 +268,20 @@ def load_panel(
     if with_returns.is_empty():
         raise ValueError(f"fewer than two prices for {requested} in {lookback.describe()}")
 
+    fixes = pl.DataFrame(
+        [
+            (day, t, float(np.log1p(simple)))
+            for t in chosen
+            for (source, day), simple in CORRECTED_RETURNS.items()
+            if source == renamed.get(t, t)
+        ],
+        schema={"date": pl.Date, "ticker": pl.String, "fixed": pl.Float64},
+        orient="row",
+    ).join(with_returns.select("date", "ticker"), on=["date", "ticker"], how="semi")
+    with_returns = with_returns.join(fixes, on=["date", "ticker"], how="left").select(
+        "date", "ticker", pl.coalesce("fixed", "logret").alias("logret")
+    )
+
     delisted = {t: p["date"][-1] for t, p in chosen.items() if p["date"][-1] < calendar[-1]}
     exit_kinds = {t: _exit_kind(chosen[t]["close"].to_numpy()) for t in delisted}
     failed = [t for t, kind in exit_kinds.items() if kind == "failed"]
@@ -292,14 +324,17 @@ def load_panel(
         n_rows=len(dates),
         delisted=delisted,
         late_listings={
-            t: d for t, d in zip(stats["ticker"], stats["first"]) if d > calendar[1]
+            t: d for t, d in zip(stats["ticker"], stats["first"], strict=True) if d > calendar[1]
         },
-        implausible_moves={t: int(w) for t, w in zip(stats["ticker"], stats["wild"]) if w > 0},
+        implausible_moves={
+            t: int(w) for t, w in zip(stats["ticker"], stats["wild"], strict=True) if w > 0
+        },
         padded_cell_fraction=float((~alive).mean()),
         exit_kinds=exit_kinds,
         failed_delisting_return=failed_delisting_return,
         renamed=renamed,
         reused=reused,
+        corrected=dict(zip(fixes["ticker"], fixes["date"], strict=True)),
     )
     return panel, diagnostics
 

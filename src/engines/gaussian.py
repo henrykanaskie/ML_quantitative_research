@@ -7,7 +7,7 @@ Build step 5b: the parametric Gaussian engine.
   engines are measured against. Never wire it in as a default.
 =============================================================================
 
-It deliberately violates three of the five modeling rules in CLAUDE.md, and
+It deliberately violates three of the five modeling rules in src/README.md, and
 that is its entire purpose: you cannot show someone the cost of an assumption
 without building the thing that makes it:
 
@@ -207,7 +207,8 @@ if __name__ == "__main__":
         print(f"HORIZON {horizon} DAYS{'':<8}{'BOOTSTRAP':>12}{'GAUSSIAN':>12}{'ratio':>10}")
         for label, x, y in (
             ("  terminal p1", np.percentile(bt, 1), np.percentile(gt, 1)),
-            ("  CVaR 99%", conditional_value_at_risk(bt, 0.99), conditional_value_at_risk(gt, 0.99)),
+            ("  CVaR 99%", conditional_value_at_risk(bt, 0.99),
+             conditional_value_at_risk(gt, 0.99)),
             ("  drawdown p1", np.percentile(bd, 1), np.percentile(gd, 1)),
             ("  worst drawdown", bd.min(), gd.min()),
         ):

@@ -1,8 +1,7 @@
 """Engine conformance + the statistical properties each engine must preserve.
 
-These are the checks @stats-validator re-runs. Any new engine added at build
-step 5 should be added to ENGINE_FACTORIES and inherit the shared suite for
-free.
+Any new engine should be added to ENGINE_FACTORIES and inherit the shared suite
+for free.
 """
 
 from __future__ import annotations
@@ -69,9 +68,9 @@ def test_engine_respects_the_passed_rng(engine):
 
 def test_engine_is_independent_of_global_numpy_state(engine):
     """Never call global np.random: a seed must fully determine the output."""
-    np.random.seed(1)
+    np.random.seed(1)  # noqa: NPY002
     a = engine.sample(20, 10, np.random.default_rng(7))
-    np.random.seed(999)
+    np.random.seed(999)  # noqa: NPY002
     b = engine.sample(20, 10, np.random.default_rng(7))
     np.testing.assert_array_equal(a, b)
 

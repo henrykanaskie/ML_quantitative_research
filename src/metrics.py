@@ -27,7 +27,8 @@ DEFAULT_PERCENTILES = (1, 5, 10, 25, 50, 75, 90, 95, 99)
 
 def terminal_returns(values: np.ndarray) -> np.ndarray:
     """Total return per path. (n_paths,). Paths start at 1.0."""
-    return values[:, -1] / values[:, 0] - 1.0
+    returns: np.ndarray = values[:, -1] / values[:, 0] - 1.0
+    return returns
 
 
 def max_drawdowns(values: np.ndarray) -> np.ndarray:
@@ -39,12 +40,14 @@ def max_drawdowns(values: np.ndarray) -> np.ndarray:
     still registers a drawdown from day zero.
     """
     peak = np.maximum.accumulate(values, axis=1)
-    return (values / peak - 1.0).min(axis=1)
+    drawdowns: np.ndarray = (values / peak - 1.0).min(axis=1)
+    return drawdowns
 
 
 def time_to_recovery(values: np.ndarray) -> np.ndarray:
     """Steps spent below the starting value. (n_paths,). Underwater duration."""
-    return (values < values[:, [0]]).sum(axis=1)
+    underwater: np.ndarray = (values < values[:, [0]]).sum(axis=1)
+    return underwater
 
 
 def value_at_risk(outcomes: np.ndarray, level: float = 0.95) -> float:
@@ -82,10 +85,13 @@ def probability_worse_than(outcomes: np.ndarray, threshold: float) -> float:
 def percentile_ladder(
     outcomes: np.ndarray, percentiles: tuple[int, ...] = DEFAULT_PERCENTILES
 ) -> dict[int, float]:
-    return {int(p): float(v) for p, v in zip(percentiles, np.percentile(outcomes, percentiles))}
+    values = np.percentile(outcomes, percentiles)
+    return {int(p): float(v) for p, v in zip(percentiles, values, strict=True)}
 
 
-def fan_quantiles(values: np.ndarray, levels: tuple[int, ...] = (1, 5, 25, 50, 75, 95, 99)) -> dict[int, np.ndarray]:
+def fan_quantiles(
+    values: np.ndarray, levels: tuple[int, ...] = (1, 5, 25, 50, 75, 95, 99)
+) -> dict[int, np.ndarray]:
     """Quantile bands across time for the fan chart. {level: (horizon+1,)}."""
     return {int(p): np.percentile(values, p, axis=0) for p in levels}
 

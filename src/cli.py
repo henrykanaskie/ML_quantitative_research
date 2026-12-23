@@ -29,21 +29,14 @@ from src.data import (
     load_panel,
     universe_alive_at_start,
 )
+from src.engines.block import BlockBootstrapEngine
 from src.engines.historical import HistoricalBootstrapEngine
 from src.output import Report, render, save_fan_chart
 from src.sim import Portfolio, simulate
 
-# Engines registered as they are built. `historical` is the default; the
-# Gaussian baseline must never be reachable as a default (modeling rule 1) and
-# is opt-in through --baseline only.
-ENGINES = {"historical": HistoricalBootstrapEngine}
-
-try:  # added at build step 5 by @block-bootstrap-builder
-    from src.engines.block import BlockBootstrapEngine
-
-    ENGINES["block"] = BlockBootstrapEngine
-except ImportError:
-    pass
+# `historical` is the default. The Gaussian baseline must never be reachable as a
+# default (modeling rule 1) and is opt-in through --baseline only.
+ENGINES = ("block", "historical")
 
 
 def _load_gaussian():
@@ -58,10 +51,15 @@ def parse_holdings(raw: str) -> dict[str, float]:
     weights: dict[str, float] = {}
     for chunk in filter(None, (c.strip() for c in raw.split(","))):
         ticker, sep, w = chunk.partition(":")
+        ticker = ticker.strip().upper()
+        if ticker in weights:
+            raise argparse.ArgumentTypeError(f"{ticker} is listed twice; give it one weight")
         try:
-            weights[ticker.strip().upper()] = float(w) if sep else 1.0
+            weights[ticker] = float(w) if sep else 1.0
         except ValueError:
-            raise argparse.ArgumentTypeError(f"bad weight in {chunk!r}; expected TICKER:NUMBER")
+            raise argparse.ArgumentTypeError(
+                f"bad weight in {chunk!r}; expected TICKER:NUMBER"
+            ) from None
     if not weights:
         raise argparse.ArgumentTypeError("no tickers parsed")
     return weights
@@ -71,7 +69,7 @@ def parse_date(raw: str) -> date:
     try:
         return datetime.strptime(raw, "%Y-%m-%d").date()
     except ValueError:
-        raise argparse.ArgumentTypeError(f"bad date {raw!r}; expected YYYY-MM-DD")
+        raise argparse.ArgumentTypeError(f"bad date {raw!r}; expected YYYY-MM-DD") from None
 
 
 def load_portfolio_yaml(path: Path) -> tuple[dict[str, float], str]:
@@ -105,7 +103,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Equal-weight N index members AS OF the window start (unbiased selection).")
     g.add_argument("--universe-seed", type=int, default=0)
 
-    w = p.add_argument_group("lookback (explicit on purpose, no silent default)")
+    w = p.add_argument_group("lookback (defaults to the whole price file, printed in every report)")
     w.add_argument("--start", type=parse_date, default=date(2016, 1, 4))
     w.add_argument("--as-of", type=parse_date, default=date(2026, 1, 23),
                    help="HARD WALL. No data after this is read.")
@@ -115,7 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
                         f"(default {DEFAULT_FAILED_DELISTING_RETURN}). 0 assumes full recovery.")
 
     s = p.add_argument_group("simulation")
-    s.add_argument("--engine", choices=sorted(ENGINES), default="historical")
+    s.add_argument("--engine", choices=ENGINES, default="historical")
     s.add_argument("--block", type=int, default=20, metavar="DAYS",
                    help="Mean block length, block engine only (default 20).")
     s.add_argument("--paths", type=int, default=10_000)
@@ -139,9 +137,8 @@ def main(argv: list[str] | None = None) -> int:
         print("error: pass exactly one of --holdings, --portfolio, --universe", file=sys.stderr)
         return 2
 
-    lookback = Lookback(start=args.start, as_of=args.as_of)
-
     try:
+        lookback = Lookback(start=args.start, as_of=args.as_of)
         if args.universe:
             tickers = universe_alive_at_start(
                 lookback, args.universe, args.universe_seed, args.panel_path
@@ -161,11 +158,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         portfolio = Portfolio(weights, label=label)
 
-        engine_cls = ENGINES[args.engine]
-        engine = (
-            engine_cls(panel, mean_block_days=args.block)
+        engine: BlockBootstrapEngine | HistoricalBootstrapEngine = (
+            BlockBootstrapEngine(panel, mean_block_days=args.block)
             if args.engine == "block"
-            else engine_cls(panel)
+            else HistoricalBootstrapEngine(panel)
         )
 
         paths = simulate(

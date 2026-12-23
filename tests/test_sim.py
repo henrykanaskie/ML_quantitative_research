@@ -32,9 +32,9 @@ def test_weighting_in_log_space_understates_and_is_wrong():
     """The bug this project must never ship. Log returns don't add across assets.
 
     Weighting in log space gives ln(1.1)*0.5 + ln(0.9)*0.5 = -0.00504, i.e.
-    -0.5%, for a portfolio whose true return is exactly 0%. The error is always
-    in the reassuring direction (Jensen's inequality) and grows with dispersion,
-    so it is smallest in calm markets and largest in the tail.
+    -0.5%, for a portfolio whose true return is exactly 0%. The error always
+    understates the return (Jensen's inequality), so losses look worse than they
+    were. It grows with dispersion: smallest in calm markets, largest in the tail.
     """
     log = np.log1p(np.array([[0.10, -0.10]]))
     w = np.array([0.5, 0.5])
@@ -128,6 +128,12 @@ def test_portfolio_rejects_shorts_and_empties():
         Portfolio({"A": -1.0})
     with pytest.raises(ValueError, match="at least one"):
         Portfolio({})
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+def test_portfolio_rejects_weights_that_are_not_finite(bad):
+    with pytest.raises(ValueError, match="finite"):
+        Portfolio({"A": bad, "B": 1.0})
 
 
 def test_unknown_ticker_is_a_loud_error():

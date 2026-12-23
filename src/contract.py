@@ -203,12 +203,14 @@ def to_log(simple: np.ndarray) -> np.ndarray:
     """simple return -> log return. Values <= -1 (total wipeout) are invalid."""
     if np.any(simple <= -1.0):
         raise ValueError("simple return <= -100% has no finite log return")
-    return np.log1p(simple)
+    log: np.ndarray = np.log1p(simple)
+    return log
 
 
 def to_simple(log: np.ndarray) -> np.ndarray:
     """log return -> simple return. Uses expm1 for precision near zero."""
-    return np.expm1(log)
+    simple: np.ndarray = np.expm1(log)
+    return simple
 
 
 __all__ = [

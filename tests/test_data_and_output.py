@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import time
 from datetime import date, timedelta
 
@@ -9,8 +10,9 @@ import numpy as np
 import polars as pl
 import pytest
 
-from src.cli import main
+from src.cli import main, parse_holdings
 from src.data import (
+    CORRECTED_RETURNS,
     DEFAULT_PANEL_PATH,
     RENAMES,
     Lookback,
@@ -256,6 +258,65 @@ def test_universe_uses_the_membership_list_in_force_at_the_start(tmp_path):
     assert universe_alive_at_start(WINDOW, 1, 0, path, components) == ["LIVE"]
     with pytest.raises(ValueError, match="only 1 index members"):
         universe_alive_at_start(WINDOW, 2, 0, path, components)
+
+
+def test_a_booked_spin_off_uses_the_corrected_return(tmp_path, monkeypatch):
+    """The RTX case: the price drops because shares in another company were paid out."""
+    path = write_panel(tmp_path, LIVE, rows("SPUN", [100] * 30 + [40] * 30))
+    raw, diag = load_panel(WINDOW, ["LIVE", "SPUN"], path)
+    assert raw.column("SPUN").min() == pytest.approx(np.log(0.4), abs=1e-6)
+    assert diag.implausible_moves == {"SPUN": 1} and diag.corrected == {}
+
+    monkeypatch.setitem(CORRECTED_RETURNS, ("SPUN", DAYS[30]), -0.02)
+    fixed, diag = load_panel(WINDOW, ["LIVE", "SPUN"], path)
+    assert fixed.column("SPUN")[29] == pytest.approx(np.log(0.98))
+    assert np.count_nonzero(fixed.column("SPUN")) == 1
+    np.testing.assert_array_equal(fixed.column("LIVE"), raw.column("LIVE"))
+    assert diag.implausible_moves == {} and diag.corrected == {"SPUN": DAYS[30]}
+
+    before = Lookback(DAYS[0], DAYS[29])
+    assert load_panel(before, ["SPUN"], path)[1].corrected == {}
+
+
+@needs_panel
+def test_every_correction_replaces_a_move_the_panel_really_shows():
+    tickers = sorted(ticker for ticker, _ in CORRECTED_RETURNS)
+    source = pl.read_parquet(DEFAULT_PANEL_PATH, columns=["date", "ticker", "close"]).sort("date")
+    for (ticker, day), _ in CORRECTED_RETURNS.items():
+        closes = source.filter((pl.col("ticker") == ticker) & (pl.col("date") <= day))["close"]
+        assert closes[-1] / closes[-2] < 0.6, ticker
+    _, diag = load_panel(FULL, tickers)
+    assert diag.corrected == {ticker: day for ticker, day in CORRECTED_RETURNS}
+    assert diag.implausible_moves == {}
+    # A renamed ticker follows its successor, so it needs the same correction.
+    assert load_panel(FULL, ["UTX"])[1].corrected == {"UTX": date(2020, 4, 3)}
+
+
+# --------------------------------------------------- command line
+
+def cli_args(tmp_path, holdings="LIVE"):
+    return ["--holdings", holdings, "--start", str(DAYS[0]), "--as-of", str(DAYS[-1]),
+            "--panel-path", str(write_panel(tmp_path, LIVE)), "--paths", "50", "--horizon", "5"]
+
+
+def test_independence_caveat_is_printed_only_for_the_engine_it_applies_to(tmp_path, capsys):
+    args = [*cli_args(tmp_path), "--block", "5"]
+    assert main([*args, "--engine", "historical"]) == 0
+    assert "SHUFFLES DAYS INDEPENDENTLY" in capsys.readouterr().out
+    assert main([*args, "--engine", "block"]) == 0
+    assert "SHUFFLES DAYS INDEPENDENTLY" not in capsys.readouterr().out
+
+
+def test_bad_input_is_a_message_not_a_traceback(tmp_path, capsys):
+    assert main(cli_args(tmp_path, "LIVE:nan")) == 1
+    assert "finite" in capsys.readouterr().err
+    assert main(["--holdings", "LIVE", "--start", "2020-02-01", "--as-of", "2020-01-01"]) == 1
+    assert "must precede" in capsys.readouterr().err
+
+
+def test_a_ticker_listed_twice_is_rejected():
+    with pytest.raises(argparse.ArgumentTypeError, match="listed twice"):
+        parse_holdings("AAPL:1,aapl:3")
 
 
 @needs_panel

@@ -19,9 +19,9 @@ Log returns add across TIME, not across ASSETS.
 The wrong form is a geometric-mean approximation. It agrees to ~4 decimal
 places on quiet days, which is why it passes casual review, and diverges
 exactly when moves are large, in the tail. It also systematically *understates*
-portfolio return (by Jensen's inequality), so it produces a risk report that is
-wrong in the reassuring direction. We convert to simple space, weight, convert
-back. `test_sim.py::test_weighting_in_log_space_understates` measures the gap.
+portfolio return (by Jensen's inequality), so losses look bigger and gains
+smaller than they were. We convert to simple space, weight, convert back.
+`test_sim.py::test_weighting_in_log_space_understates_and_is_wrong` measures it.
 
 TRAP 2: dead holdings
 ----------------------
@@ -61,6 +61,8 @@ class Portfolio:
     def __post_init__(self) -> None:
         if not self.weights:
             raise ValueError("portfolio must hold at least one asset")
+        if not np.isfinite(list(self.weights.values())).all():
+            raise ValueError(f"weights must be finite numbers, got {self.weights}")
         if any(w < 0 for w in self.weights.values()):
             raise ValueError("negative weights (shorts) unsupported: drawdown maths assumes W > 0")
         if sum(self.weights.values()) <= 0:
@@ -98,11 +100,11 @@ class SimulationPaths:
 
     @property
     def n_paths(self) -> int:
-        return self.values.shape[0]
+        return int(self.values.shape[0])
 
     @property
     def horizon(self) -> int:
-        return self.values.shape[1] - 1
+        return int(self.values.shape[1]) - 1
 
 
 def portfolio_simple_returns(
@@ -116,16 +118,18 @@ def portfolio_simple_returns(
     asset_log_returns; where False, that asset's weight is redistributed across
     the survivors for that day.
     """
-    simple = np.expm1(asset_log_returns)  # TRAP 1: leave log space before weighting
+    simple: np.ndarray = np.expm1(asset_log_returns)  # TRAP 1: leave log space before weighting
 
     if alive is None:
-        return simple @ weight_vector
+        unmasked: np.ndarray = simple @ weight_vector
+        return unmasked
 
     # TRAP 2: renormalise weights across the names actually trading that day.
     live_weight = alive * weight_vector
     denom = live_weight.sum(axis=-1, keepdims=True)
     effective = live_weight / np.where(denom == 0.0, 1.0, denom)
-    return (np.where(alive, simple, 0.0) * effective).sum(axis=-1)
+    masked: np.ndarray = (np.where(alive, simple, 0.0) * effective).sum(axis=-1)
+    return masked
 
 
 def simulate(
