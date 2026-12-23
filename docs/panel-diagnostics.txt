@@ -1,8 +1,9 @@
 lookback   : 2016-01-04 → 2026-01-23
 panel      : (2528, 25)  (T_hist, n_assets), log returns, no NaNs
-padded     : 15.4% of cells (delistings + late listings)
-delisted   : 7 -> {'DF': datetime.date(2019, 11, 11), 'MIL': datetime.date(2016, 2, 12), 'MXIM': datetime.date(2021, 8, 25), 'SMI': datetime.date(2025, 6, 18)}
-wild moves : 1 across 1 tickers
-  DF: last traded 2019-11-11, death row 971
-  MIL: last traded 2016-02-12, death row 28
-  MXIM: last traded 2021-08-25, death row 1421
+padded     : 7.3% of cells (delistings + late listings)
+delisted   : 4 -> CELG 2019-11-20 (near high), DO 2020-04-24 (failed), MNK 2020-10-09 (failed), MRO 2024-11-21 (near high)
+renamed    : {}
+wild moves : 6 across 3 tickers
+  CELG: last traded 2019-11-20, death row 978
+  DO: last traded 2020-04-24, death row 1085
+  MNK: last traded 2020-10-09, death row 1202

@@ -57,8 +57,8 @@ SECRET=your-alpaca-secret
 # Report on the example portfolio, writing a fan chart.
 python -m src.cli --portfolio config/portfolio.example.yaml --fan-chart out/fan.png
 
-# Compare against a universe selected from names alive at the START of the
-# window: the honest, survivorship-unbiased view.
+# Compare against a universe selected from the index members at the START of the
+# window, so nothing is picked with hindsight.
 python -m src.cli --universe 8
 ```
 
@@ -75,3 +75,9 @@ ruff check src tests && mypy src
 they are small and they are what makes everything else reproducible. The price
 panels (`*.parquet`, `data/correlation/`) are gitignored: they are large and
 regenerable via `pipelines/ingest/` and `research/correlation/`.
+
+The price panel has known defects (dead tickers that keep printing, reused
+tickers, no final loss for failed companies). `src/data.py` handles them at load
+time and never edits the file. One part is an assumption you should know about:
+a failed company returns -99% after its last trade unless you pass
+`--failed-delisting-return`. Details in [src/README.md](src/README.md).

@@ -85,6 +85,42 @@ deletion. Returns *leading into* the delisting are kept.
 
 ---
 
+## What the price file gets wrong, and what the loader does about it
+
+The raw parquet is never edited. `load_panel` cleans it on every load:
+
+- **Dead tickers that keep printing.** After a company dies the source often
+  repeats its last close with zero volume, sometimes for years. Runs of 10 or
+  more such days are dropped, so the name counts as dead, not as flat.
+- **Reused tickers.** SHLD was Sears and is now a defence ETF. A dead stretch
+  of 10+ trading days starts a new security, and no return ever links the two.
+  `--holdings` uses the security trading at `--as-of`, because that is what you
+  own. `--universe` uses the one trading at `--start`. The report prints which
+  dates were used. A relisting after a long halt (SMCI) is split the same way,
+  since prices alone cannot tell the two cases apart.
+- **Renames.** FB and META are one history stored twice. The 25 pairs in
+  `RENAMES` are only those the file itself proves: identical returns, and
+  identical volume in all but one, up to the change. Other renames still look
+  like delistings.
+
+**The loss after the last trade is an assumption.** The file ends SIVB at
+$106.04, the day before it was seized, and never shows what holders got back.
+Nor does it say why any series ended, so the loader guesses from the last close
+against its own 1-year high:
+
+| last close vs 1-year high | read as | next-day return |
+| --- | --- | --- |
+| 25% or less | failed | **-99%, assumed** |
+| 90% or more | probable buyout | none, weight moves at the last price |
+| in between | unclear | none, weight moves at the last price |
+
+Change it with `--failed-delisting-return` (`0` turns it off). The report names
+every holding it touched. The guess can be wrong: among the 2016 index members
+it flags CHK, DO, ENDP, ESV, FTR and MNK, and ESV was a rename (to VAL) that the
+file cannot prove.
+
+---
+
 ## Things to actually try
 
 **Time-travel.** `--as-of` is a hard wall enforced in the polars query, so data
@@ -101,13 +137,15 @@ saw" means in numbers.
 **Reintroduce survivorship bias, then remove it.**
 
 ```bash
-./quant_venv/bin/python -m src.cli --universe 30              # alive at window START
+./quant_venv/bin/python -m src.cli --universe 30              # index members at window START
 ./quant_venv/bin/python -m src.cli --holdings AAPL,MSFT,NVDA,GOOGL   # known winners
 ```
 
-The `--universe` run picks from names available in 2016 and lets some die (AK
-Steel, Legg Mason, Kansas City Southern, DISH...). The hand-picked run selects
-on knowing they survived to 2026, knowledge nobody had.
+The `--universe` run picks from the S&P 500 member list in force at the start
+date and lets some die (with the default seed: DNB, Linear Technology, Patterson,
+Spectra Energy). The hand-picked run selects on knowing they survived to 2026,
+knowledge nobody had. 14 of the 504 members in January 2016 cannot be picked,
+because the member list or the price file carries them under a later ticker.
 
 **Watch a delisting flow through.**
 
@@ -151,7 +189,7 @@ the moment it is doing its job.
 | 5c | `@stats-validator` verification pass | **pending** |
 | 5d | `@finance-reviewer` domain audit | **pending** |
 
-95 tests pass, 5 skip (row-resampling checks correctly skipped for the
+105 tests pass, 5 skip (row-resampling checks correctly skipped for the
 parametric engine). The two audit agents are installed in `.claude/agents/` and
 have not yet run, everything above was written by one author, so an
 independent read is still owed.
@@ -186,16 +224,33 @@ Note the last row. "Correlations go to 1 in a crash" is true of March 2020 and
 **false** of 2022, a slow grinding bear market does not spike correlation, a
 sharp liquidity crisis does. The blanket version of that claim is folklore.
 
-**The horizon decides how much the Gaussian hides.** Block engine vs baseline:
+**The horizon decides how much the Gaussian hides.** Block engine vs baseline
+(above 1.00x means the Gaussian understates the risk):
 
 | | 21 days | 252 days |
 | --- | --- | --- |
-| CVaR 99% | 1.52x | 1.02x |
-| worst drawdown | 1.82x | 1.01x |
+| CVaR 99% | 1.57x | 1.09x |
+| 1st-percentile drawdown | 1.41x | 1.19x |
+| worst drawdown | 1.86x | 1.25x |
 
-The central limit theorem pulls *compounded* returns back toward normal, so a
-one-year horizon partially Gaussianises no matter how fat each day's tail is.
-Drawdown resists longest because it is a **path** statistic, it depends on the
-order days arrive in, which the CLT says nothing about. If you only ever check
+```bash
+./quant_venv/bin/python -m src.cli --holdings AAPL,MSFT,JPM,XOM --engine block --baseline --horizon 21
+./quant_venv/bin/python -m src.cli --holdings AAPL,MSFT,JPM,XOM --engine block --baseline --horizon 252
+```
+
+Those are 10,000 paths at the default seed. Over three other runs of 20,000
+paths the 252-day CVaR ratio was 0.98x to 1.05x, so treat it as no clear gap.
+The drawdown gap is stable (1st percentile 1.17x to 1.20x, worst path 1.15x to
+1.20x).
+
+The central limit theorem pulls *compounded* returns back toward normal, so at
+one year the terminal tail looks nearly Gaussian no matter how fat each day's
+tail is. Drawdown does not: it is a **path** statistic, it depends on the order
+days arrive in, and the block engine keeps bad days together. At one year the
+normal still understates a bad drawdown by about a fifth. If you only ever check
 annual terminal returns, you will conclude the normal assumption is harmless.
-It isn't; you picked the horizon that hides it.
+It isn't; you picked the statistic that hides it.
+
+The gap needs the block engine. The default iid engine shuffles days
+independently, and its one-year drawdowns come out about the same as the
+Gaussian's (0.98x to 1.05x).

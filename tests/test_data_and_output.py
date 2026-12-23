@@ -3,12 +3,20 @@
 from __future__ import annotations
 
 import time
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
+import polars as pl
 import pytest
 
-from src.data import DEFAULT_PANEL_PATH, Lookback, load_panel, universe_alive_at_start
+from src.cli import main
+from src.data import (
+    DEFAULT_PANEL_PATH,
+    RENAMES,
+    Lookback,
+    load_panel,
+    universe_alive_at_start,
+)
 from src.engines.historical import HistoricalBootstrapEngine
 from src.output import Report, render
 from src.sim import Portfolio, simulate
@@ -65,7 +73,7 @@ def test_delisted_tickers_are_loadable_not_filtered_away():
 def test_universe_selection_includes_names_that_later_die():
     """Selecting on 'alive at window start' must not accidentally pick survivors only."""
     picks = universe_alive_at_start(FULL, n=40, seed=0)
-    _, diag = load_panel(FULL, picks)
+    _, diag = load_panel(FULL, picks, identity="start")
     assert diag.delisted, "a 40-name 2016 universe should contain some that died"
 
 
@@ -127,3 +135,152 @@ def test_report_leads_with_the_tail_not_the_average(report):
 
 def test_worst_historical_drawdown_is_a_real_negative_number(report):
     assert -1.0 < report.worst_historical_drawdown < 0.0
+
+
+# --------------------------------------------------- dirty source data
+#
+# Synthetic price files, so these run on a fresh clone without the real panel.
+
+DAYS = [date(2020, 1, 1) + timedelta(days=i) for i in range(60)]
+WINDOW = Lookback(DAYS[0], DAYS[-1])
+
+
+def rows(ticker, closes, first=0, volume=1000.0):
+    return [(DAYS[first + i], ticker, float(c), volume) for i, c in enumerate(closes)]
+
+
+def write_panel(tmp_path, *groups):
+    path = tmp_path / "prices.parquet"
+    pl.DataFrame(
+        [row for group in groups for row in group],
+        schema={"date": pl.Date, "ticker": pl.String, "close": pl.Float32, "volume": pl.Float64},
+        orient="row",
+    ).write_parquet(path)
+    return path
+
+
+LIVE = rows("LIVE", [100 + i % 3 for i in range(60)])
+
+
+def test_phantom_rows_and_a_reused_ticker_become_two_securities(tmp_path):
+    """The SHLD case: dies, prints flat zero-volume rows, returns as another company."""
+    path = write_panel(
+        tmp_path, LIVE,
+        rows("X", [10 + i % 2 for i in range(20)]),
+        rows("X", [11] * 20, first=20, volume=0.0),
+        rows("X", [700 + i % 2 for i in range(20)], first=40),
+    )
+    first, diag = load_panel(WINDOW, ["X", "LIVE"], path, identity="start")
+    assert first.alive[:, 1].sum() == 19, "only returns between real trades count as alive"
+    assert diag.delisted == {"X": DAYS[19]}
+    assert "X" in diag.reused
+
+    latest, diag = load_panel(WINDOW, ["X", "LIVE"], path)
+    assert diag.delisted == {}
+    assert latest.alive[:, 1].sum() == 19
+    for panel in (first, latest):
+        assert np.abs(panel.log_returns).max() < 0.2, "a return linked two companies"
+
+
+def test_a_long_gap_with_no_rows_also_splits_the_ticker(tmp_path):
+    """The FB case: rows simply stop, then the ticker returns as something else."""
+    path = write_panel(tmp_path, LIVE, rows("X", [10] * 20), rows("X", [90] * 20, first=40))
+    for identity in ("start", "as_of"):
+        panel, _ = load_panel(WINDOW, ["X", "LIVE"], path, identity=identity)
+        assert np.abs(panel.column("X")).max() == 0.0
+
+
+def test_a_short_quiet_spell_is_not_a_delisting(tmp_path):
+    path = write_panel(
+        tmp_path, LIVE, rows("X", [10] * 20), rows("X", [10] * 9, first=20, volume=0.0),
+        rows("X", [12] * 31, first=29),
+    )
+    panel, diag = load_panel(WINDOW, ["X", "LIVE"], path)
+    assert panel.column("X").max() == pytest.approx(np.log(1.2), abs=1e-6)
+    assert diag.delisted == {} and diag.reused == {}
+
+
+def test_failed_company_gets_the_assumed_final_loss_and_a_buyout_does_not(tmp_path):
+    path = write_panel(tmp_path, LIVE, rows("BUST", [100, 90, 20]), rows("DEAL", [80, 99, 100]))
+    panel, diag = load_panel(WINDOW, ["BUST", "DEAL", "LIVE"], path, failed_delisting_return=-0.5)
+    assert diag.exit_kinds == {"BUST": "failed", "DEAL": "near high"}
+    assert panel.column("BUST")[2] == pytest.approx(np.log(0.5))  # the day after its last trade
+    assert panel.alive[:, 0].sum() == 3
+    assert panel.alive[:, 1].sum() == 2
+
+    observed, _ = load_panel(WINDOW, ["BUST", "LIVE"], path, failed_delisting_return=None)
+    assert observed.alive[:, 0].sum() == 2
+
+    with pytest.raises(ValueError, match="failed_delisting_return"):
+        load_panel(WINDOW, ["BUST"], path, failed_delisting_return=-1.0)
+
+
+def test_a_lone_dead_holding_is_reported_as_dead(tmp_path):
+    """Judged against the market calendar, not only against the other holdings."""
+    path = write_panel(tmp_path, LIVE, rows("BUST", [100, 90, 20]))
+    _, diag = load_panel(WINDOW, ["BUST"], path)
+    assert diag.delisted == {"BUST": DAYS[2]}
+
+
+def test_report_shows_the_assumption_and_counts_it_in_the_drawdown(tmp_path, capsys):
+    path = write_panel(tmp_path, LIVE, rows("BUST", [100, 90, 20]))
+    args = ["--holdings", "BUST,LIVE", "--start", str(DAYS[0]), "--as-of", str(DAYS[-1]),
+            "--panel-path", str(path), "--paths", "50", "--horizon", "5"]
+    assert main([*args, "--failed-delisting-return", "-0.4"]) == 0
+    text = capsys.readouterr().out
+    assert "ASSUMPTION: each failed name returns -40%" in text
+    assert "ASSUMED -40% delisting day" in text
+
+
+def test_historical_drawdown_does_not_hold_dead_names_flat(tmp_path):
+    """LIVE halves after DEAD is bought out: the survivor carries the full weight."""
+    path = write_panel(tmp_path, rows("DEAD", [10] * 5), rows("LIVE", [100] * 30 + [50] * 30))
+    panel, diag = load_panel(WINDOW, ["DEAD", "LIVE"], path)
+    engine = HistoricalBootstrapEngine(panel)
+    pf = Portfolio({t: 1.0 for t in panel.tickers})
+    report = Report(
+        engine_name=engine.name, lookback=WINDOW, portfolio=pf, panel=panel, diagnostics=diag,
+        paths=simulate(engine, panel, pf, 5, 5, np.random.default_rng(0)), seed=0,
+        capital=1.0, elapsed_seconds=0.0,
+    )
+    assert report.worst_historical_drawdown == pytest.approx(-0.5)
+
+
+def test_universe_uses_the_membership_list_in_force_at_the_start(tmp_path):
+    """LATER trades from day one but joins the index afterwards: picking it is lookahead."""
+    path = write_panel(tmp_path, LIVE, rows("LATER", [5] * 60), rows("GONE", [5] * 60))
+    components = tmp_path / "components.csv"
+    components.write_text(
+        'date,tickers\n2019-01-01,"GONE,LIVE"\n2019-12-31,"LIVE"\n2020-01-20,"LATER,LIVE"\n'
+    )
+    assert universe_alive_at_start(WINDOW, 1, 0, path, components) == ["LIVE"]
+    with pytest.raises(ValueError, match="only 1 index members"):
+        universe_alive_at_start(WINDOW, 2, 0, path, components)
+
+
+@needs_panel
+def test_every_rename_is_proven_by_the_panel():
+    """Same history under both tickers up to the rename, or it does not belong in RENAMES."""
+    source = pl.read_parquet(DEFAULT_PANEL_PATH, columns=["date", "ticker", "close", "volume"])
+    closes = source.pivot(on="ticker", index="date", values="close").sort("date")
+    volumes = source.pivot(on="ticker", index="date", values="volume").sort("date")
+    for old, (new, last_day) in RENAMES.items():
+        both = closes.filter(pl.col("date") <= last_day).select(old, new).drop_nulls()
+        returns = both.select(pl.all().log().diff()).drop_nulls().to_numpy()
+        assert len(returns) > 200, old
+        # Dividend adjustment is rounded to the cent, so allow a few noisy days.
+        assert (np.abs(returns[:, 0] - returns[:, 1]) < 2e-3).mean() > 0.98, (old, new)
+        if old != "DWDP":  # its volume was rescaled by a later reverse split
+            traded = volumes.filter(pl.col("date") <= last_day).select(old, new).drop_nulls()
+            assert (traded[old] == traded[new]).all(), (old, new)
+
+
+@needs_panel
+def test_known_bad_tickers_in_the_real_panel():
+    start, diag = load_panel(FULL, ["FB", "META", "SBNY", "SHLD", "SIVB"], identity="start")
+    np.testing.assert_array_equal(start.column("FB"), start.column("META"))
+    assert diag.renamed == {"FB": "META"}
+    assert diag.delisted == {
+        "SBNY": date(2023, 3, 10), "SHLD": date(2018, 10, 23), "SIVB": date(2023, 3, 9),
+    }
+    assert set(diag.exit_kinds.values()) == {"failed"}

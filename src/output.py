@@ -71,8 +71,17 @@ class Report:
     @property
     def worst_historical_drawdown(self) -> float:
         return historical_worst_drawdown(
-            self.panel.log_returns, self.portfolio.vector(self.panel.tickers)
+            self.panel.log_returns,
+            self.portfolio.vector(self.panel.tickers),
+            self.panel.alive,
         )
+
+    @property
+    def assumed_failures(self) -> list[str]:
+        """Holdings carrying an ASSUMED delisting return rather than an observed one."""
+        if self.diagnostics.failed_delisting_return is None:
+            return []
+        return [t for t, kind in self.diagnostics.exit_kinds.items() if kind == "failed"]
 
 
 def render(report: Report) -> str:
@@ -200,6 +209,9 @@ def _baseline_comparison(r: Report) -> str:
         "  Same portfolio, same data, only the distributional assumption differs.",
         "  The Gaussian column is a labeled strawman that exists to be beaten,",
         "  never a second opinion.",
+        *(["  The baseline leaves out the assumed delisting losses, which no normal can",
+           "  represent, so part of the gap below comes from that assumption."]
+          if r.assumed_failures else []),
         "",
         f"  {'':<26}{'BOOTSTRAP':>11}{'GAUSSIAN':>12}{'ratio':>13}",
         row("terminal p5", bt.ladder[5], gt.ladder[5]),
@@ -230,7 +242,23 @@ def _data_quality(r: Report) -> str:
             + (" ..." if len(d.delisted) > 5 else ""),
             "    ^ weight redistributed to survivors from that date forward. Returns",
             "      leading INTO the delisting are retained, not discarded.",
+            "    Why each one ended is NOT in the source data. Guessed from its last price:",
         ]
+        for kind, meaning in (
+            ("failed", "fell 75%+ from its 1-year high, treated as a failure"),
+            ("near high", "within 10% of its 1-year high, looks like a buyout"),
+            ("unclear", "cannot tell, left at its last price"),
+        ):
+            names = [t for t, k in d.exit_kinds.items() if k == kind]
+            if names:
+                lines.append(f"      {kind:<9} ({meaning}): {', '.join(names)}")
+        if r.assumed_failures:
+            lines += [
+                f"    !! ASSUMPTION: each failed name returns {d.failed_delisting_return:.0%} on "
+                "the day after its last trade.",
+                "       That is a modelling choice, not data. Change it with",
+                "       --failed-delisting-return.",
+            ]
     else:
         lines.append("  stopped trading mid-window : none")
 
@@ -238,6 +266,14 @@ def _data_quality(r: Report) -> str:
         lines.append(f"  listed after window start : {len(d.late_listings)}, "
                      f"{', '.join(list(d.late_listings)[:5])}")
     lines.append(f"  padded cells (not trading) : {d.padded_cell_fraction:.1%}")
+    if d.renamed:
+        lines.append("  renamed, history continued : "
+                     + ", ".join(f"{old} -> {new}" for old, new in d.renamed.items()))
+    if d.reused:
+        lines += [
+            "  ticker with a long dead stretch or more than one user, history used:",
+            *(f"      {t}: {first} to {last}" for t, (first, last) in d.reused.items()),
+        ]
 
     if d.implausible_moves:
         lines.append(
@@ -266,7 +302,10 @@ def _limitations(r: Report) -> str:
         "", RULE, "  LIMITATIONS: read before acting on anything above", RULE, "",
         "  1. THIS CANNOT INVENT A CRISIS IT NEVER SAW.",
         f"     Every simulated day is a real day from {lb.describe()}.",
-        f"     The deepest drawdown that actually occurred there was {worst_seen:.1%}.",
+        *([f"     Except: an ASSUMED {r.diagnostics.failed_delisting_return:.0%} delisting day "
+           f"for {', '.join(r.assumed_failures)}."] if r.assumed_failures else []),
+        f"     The deepest drawdown that actually occurred there was {worst_seen:.1%}"
+        + (" (assumption included)." if r.assumed_failures else "."),
         f"     The simulated 1st-percentile drawdown is {sim_p1:.1%}, reached by",
         "     reshuffling real bad days into a worse sequence, not by imagining a",
         "     worse day. A shock larger than anything in the lookback is outside",
@@ -287,12 +326,13 @@ def _limitations(r: Report) -> str:
     lines += [
         "",
         "  3. SURVIVORSHIP.",
-        "     The panel includes delisted and index-deleted companies, so the engine",
-        "     does not structurally flatter the tail. But a portfolio is only as",
+        "     The panel includes delisted and index-deleted companies, but not what",
+        "     holders of a failed one got back. That loss is an assumption, listed",
+        "     under DATA QUALITY when it applies. And a portfolio is only as",
         "     unbiased as its holdings: hand-picking tickers you know still trade",
         "     today reintroduces the bias yourself. Use",
-        "     `src.data.universe_alive_at_start()` to select on names available at",
-        "     the START of the window instead.",
+        "     `src.data.universe_alive_at_start()` to select from the index members",
+        "     at the START of the window instead.",
         "",
         "  4. INDEPENDENT SAMPLE SIZE.",
         f"     {r.paths.n_paths:,} paths were drawn from {r.panel.t_hist} historical days.",

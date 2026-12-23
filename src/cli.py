@@ -21,7 +21,14 @@ from pathlib import Path
 
 import numpy as np
 
-from src.data import DEFAULT_PANEL_PATH, Lookback, load_panel, universe_alive_at_start
+from src.data import (
+    DEFAULT_FAILED_DELISTING_RETURN,
+    DEFAULT_PANEL_PATH,
+    Identity,
+    Lookback,
+    load_panel,
+    universe_alive_at_start,
+)
 from src.engines.historical import HistoricalBootstrapEngine
 from src.output import Report, render, save_fan_chart
 from src.sim import Portfolio, simulate
@@ -95,13 +102,17 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--holdings", type=parse_holdings, help="TICKER[:WEIGHT], comma separated.")
     g.add_argument("--portfolio", type=Path, help="YAML file with a `holdings:` mapping.")
     g.add_argument("--universe", type=int, metavar="N",
-                   help="Equal-weight N tickers ALIVE AT the window start (unbiased selection).")
+                   help="Equal-weight N index members AS OF the window start (unbiased selection).")
     g.add_argument("--universe-seed", type=int, default=0)
 
     w = p.add_argument_group("lookback (explicit on purpose, no silent default)")
     w.add_argument("--start", type=parse_date, default=date(2016, 1, 4))
     w.add_argument("--as-of", type=parse_date, default=date(2026, 1, 23),
                    help="HARD WALL. No data after this is read.")
+    w.add_argument("--failed-delisting-return", type=float, metavar="R",
+                   default=DEFAULT_FAILED_DELISTING_RETURN,
+                   help="ASSUMED simple return the day after a failed company's last trade "
+                        f"(default {DEFAULT_FAILED_DELISTING_RETURN}). 0 assumes full recovery.")
 
     s = p.add_argument_group("simulation")
     s.add_argument("--engine", choices=sorted(ENGINES), default="historical")
@@ -143,7 +154,11 @@ def main(argv: list[str] | None = None) -> int:
             weights, label = args.holdings, f"{len(args.holdings)}-holding portfolio"
 
         started = time.perf_counter()
-        panel, diagnostics = load_panel(lookback, sorted(weights), args.panel_path)
+        # A universe is named as of the start; holdings are what you own at as_of.
+        identity: Identity = "start" if args.universe else "as_of"
+        panel, diagnostics = load_panel(
+            lookback, sorted(weights), args.panel_path, identity, args.failed_delisting_return
+        )
         portfolio = Portfolio(weights, label=label)
 
         engine_cls = ENGINES[args.engine]
@@ -159,7 +174,10 @@ def main(argv: list[str] | None = None) -> int:
 
         baseline = baseline_name = None
         if args.baseline:
-            gaussian = _load_gaussian()(panel)
+            # No normal can represent a delisting, and one assumed -99% day would
+            # wreck its covariance, so the baseline is fitted on observed days only.
+            observed, _ = load_panel(lookback, sorted(weights), args.panel_path, identity, None)
+            gaussian = _load_gaussian()(observed)
             baseline = simulate(
                 gaussian, panel, portfolio, args.paths, args.horizon,
                 np.random.default_rng(args.seed + 1000),

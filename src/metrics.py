@@ -130,15 +130,20 @@ class Distribution:
         return conditional_value_at_risk(self.samples, level)
 
 
-def historical_worst_drawdown(panel_log_returns: np.ndarray, weight_vector: np.ndarray) -> float:
+def historical_worst_drawdown(
+    panel_log_returns: np.ndarray, weight_vector: np.ndarray, alive: np.ndarray | None = None
+) -> float:
     """Deepest drawdown that ACTUALLY occurred in the lookback.
 
     The honesty anchor for the whole report. A bootstrap can rearrange history
     but cannot invent a day worse than the worst day it was shown.
+
+    Pass the panel's `alive` mask, so dead holdings are treated exactly as the
+    simulator treats them instead of as flat 0% positions.
     """
     from src.sim import portfolio_simple_returns
 
-    simple = portfolio_simple_returns(panel_log_returns, weight_vector)
+    simple = portfolio_simple_returns(panel_log_returns, weight_vector, alive)
     wealth = np.concatenate([[1.0], np.cumprod(1.0 + simple)])
     return float((wealth / np.maximum.accumulate(wealth) - 1.0).min())
 
