@@ -1,10 +1,10 @@
 # --- Secrets and real holdings ----------------------------------------------
-# config/creds.py is tracked: it is a loader that reads these, never a store.
+# Everything in config/ is ignored except two files with nothing private in them:
+# the loader that reads .env, and the example portfolio.
 .env
-config/portfolio.yaml
-.claude
-CLAUDE.md
-config/
+config/*
+!config/creds.py
+!config/portfolio.example.yaml
 
 # --- Generated datasets ------------------------------------------------------
 # Large, regenerable market data stays on disk but out of version control.
@@ -15,7 +15,8 @@ data/correlation/
 
 # Run artifacts: fan charts, reports.
 out/
-docs/
+docs/*
+!docs/panel-diagnostics.txt
 
 # --- Python ------------------------------------------------------------------
 __pycache__/

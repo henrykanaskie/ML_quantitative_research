@@ -1,3 +1,12 @@
+"""Download the price panel that src/data.py reads. Run from the repo root:
+
+    python -m pipelines.ingest.get_sp_by_date
+
+Alpaca re-adjusts old prices for every new split and dividend, so a new download
+will not match an earlier one exactly. An existing panel is therefore never overwritten.
+"""
+
+import sys
 from pathlib import Path
 
 import polars as pl
@@ -6,11 +15,20 @@ from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame
 
 from config.creds import KEY, SECRET
+from src.data import DEFAULT_PANEL_PATH
 
 # Anchored to the repo root so the script works from any working directory.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 COMPONENTS_CSV = PROJECT_ROOT / "data" / "raw" / "sp500_components_20260117.csv"
-OUTPUT_PARQUET = PROJECT_ROOT / "data" / "raw" / "sp500_historical_unbiased.parquet"
+OUTPUT_PARQUET = DEFAULT_PANEL_PATH
+
+# Pinned so a rebuild covers the same window. Daily bars are stamped in the early
+# morning UTC, so midnight on the 24th keeps the 23rd and excludes the 24th.
+START = "2016-01-01"
+END = "2026-01-24"
+
+if OUTPUT_PARQUET.exists():
+    sys.exit(f"{OUTPUT_PARQUET} already exists. Move it away first to download it again.")
 
 client = StockHistoricalDataClient(KEY, SECRET)
 
@@ -48,7 +66,8 @@ for i in range(0, len(historical_tickers), batch_size):
     request_params = StockBarsRequest(
         symbol_or_symbols=batch,
         timeframe=TimeFrame.Day,
-        start="2016-01-01",
+        start=START,
+        end=END,
         adjustment='all'
     )
     

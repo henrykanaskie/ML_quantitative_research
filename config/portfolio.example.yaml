@@ -1,0 +1,30 @@
+# Example portfolio. Copy to config/portfolio.yaml and edit.
+#
+#   ./quant_venv/bin/python -m src.cli --portfolio config/portfolio.yaml
+#
+# config/portfolio.yaml is gitignored: never commit real holdings, account
+# numbers, or brokerage credentials.
+#
+# Weights need not sum to anything in particular; they are normalised on load,
+# so `AAPL: 3` with `MSFT: 1` means 75/25.
+#
+# A WARNING ABOUT PICKING TICKERS
+# --------------------------------
+# The engine is survivorship-unbiased, but a portfolio is only as unbiased as
+# its holdings. Every name below is one you know is still trading today, which
+# is knowledge no investor had at the start of the lookback. That selection
+# quietly flatters the tail no matter how honest the engine is.
+#
+# To see the difference, compare this against:
+#   ./quant_venv/bin/python -m src.cli --universe 8
+# which selects from names alive at the START of the window and lets some die.
+
+label: example 60/40-ish equity sleeve
+
+holdings:
+  AAPL: 20
+  MSFT: 20
+  JPM: 15
+  XOM: 15
+  JNJ: 15
+  PG: 15
